@@ -61,9 +61,27 @@
                     "exists": true,
                     "mimetype": "text/plain",
                     "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$",
-                    "description": "Path to FASTA genome file.",
-                    "help_text": "This parameter is *mandatory* if `--genome` is not specified. If you don't have a BWA index available this will be generated for you automatically. Combine with `--save_reference` to save BWA index for future runs.",
+                    "description": "Path to the reference genome FASTA, for BWA-MEM3 alignment.",
+                    "help_text": "This parameter is *mandatory* if `--genome` is not specified. If BWA-MEM3 index files named after the FASTA (`<fasta>.amb`, `.ann`, `.pac`, `.bwt.2bit.64`) and a `<fasta>.fai` are in the same folder, they are used; otherwise they are built during the run.",
                     "fa_icon": "far fa-file-code"
+                },
+                "target_bed": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.bed$",
+                    "description": "BED file of exome capture target regions, for mosdepth coverage and Picard CollectHsMetrics.",
+                    "help_text": "Contig names must match those in `--fasta`.",
+                    "fa_icon": "far fa-file-alt"
+                },
+                "bait_bed": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.bed$",
+                    "description": "BED file of exome capture bait (probe) regions, for Picard CollectHsMetrics.",
+                    "help_text": "Supplied with the capture kit. If not given, `--target_bed` is used for the baits too, which slightly changes the on-bait metrics. Contig names must match those in `--fasta`.",
+                    "fa_icon": "far fa-file-alt"
                 },
                 "igenomes_ignore": {
                     "type": "boolean",
@@ -78,6 +96,53 @@
                     "fa_icon": "fas fa-ban",
                     "hidden": true,
                     "default": "s3://ngi-igenomes/igenomes/"
+                }
+            }
+        },
+        "sample_qc_options": {
+            "title": "Sample QC options",
+            "type": "object",
+            "fa_icon": "fas fa-user-check",
+            "description": "Resource files for sample identity (somalier) and contamination (VerifyBamID2) checks. Each tool is skipped if its resource isn't given.",
+            "properties": {
+                "somalier_sites": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.vcf(\\.gz)?$",
+                    "description": "somalier sites VCF for the reference build.",
+                    "help_text": "e.g. `sites.hg38.vcf.gz` from the somalier releases. Contig names must match those in `--fasta`.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "somalier_ped": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.ped$",
+                    "description": "PED file of expected sexes and relationships, checked by somalier relate.",
+                    "fa_icon": "far fa-file-alt"
+                },
+                "verifybamid_svd_prefix": {
+                    "type": "string",
+                    "description": "VerifyBamID2 SVD resource prefix: `<prefix>.UD`, `<prefix>.mu` and `<prefix>.bed` must exist.",
+                    "help_text": "e.g. the exome resource shipped with VerifyBamID2, `1000g.phase3.10k.b38_chr.exome.vcf.gz.dat` (GRCh38, chr-prefixed contigs).",
+                    "fa_icon": "fas fa-vial"
+                }
+            }
+        },
+        "variant_calling_options": {
+            "title": "Variant calling options",
+            "type": "object",
+            "fa_icon": "fas fa-dna",
+            "description": "Options for germline variant calling with DeepVariant.",
+            "properties": {
+                "deepvariant_padding": {
+                    "type": "integer",
+                    "default": 100,
+                    "minimum": 0,
+                    "description": "Bases added to each side of every target region before variant calling.",
+                    "help_text": "Lets DeepVariant call variants just outside the capture targets, such as at splice sites. Padded regions are clipped at contig ends and overlaps are merged.",
+                    "fa_icon": "fas fa-arrows-alt-h"
                 }
             }
         },
@@ -238,6 +303,12 @@
         },
         {
             "$ref": "#/$defs/reference_genome_options"
+        },
+        {
+            "$ref": "#/$defs/sample_qc_options"
+        },
+        {
+            "$ref": "#/$defs/variant_calling_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

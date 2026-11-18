@@ -1,0 +1,17 @@
+Changes in component 'nf-core/sambamba/markdup'
+'modules/nf-core/sambamba/markdup/environment.yml' is unchanged
+Changes in 'sambamba/markdup/main.nf':
+--- modules/nf-core/sambamba/markdup/main.nf
++++ modules/nf-core/sambamba/markdup/main.nf
+@@ -39,5 +39,6 @@
+     def prefix = task.ext.prefix ?: "${meta.id}"
+     """
+     touch ${prefix}.bam
++    touch ${prefix}.bam.bai
+     """
+ }
+
+'modules/nf-core/sambamba/markdup/meta.yml' is unchanged
+'modules/nf-core/sambamba/markdup/tests/main.nf.test' is unchanged
+'modules/nf-core/sambamba/markdup/tests/main.nf.test.snap' is unchanged
+************************************************************

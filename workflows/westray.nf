@@ -3,12 +3,15 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
-include { FASTQC                 } from '../modules/nf-core/fastqc/main'
-include { MULTIQC                } from '../modules/nf-core/multiqc/main'
-include { paramsSummaryMap       } from 'plugin/nf-schema'
-include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
-include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
-include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_westray_pipeline'
+include { FASTQC                   } from '../modules/nf-core/fastqc/main'
+include { MULTIQC                  } from '../modules/nf-core/multiqc/main'
+include { ALIGNMENT_WORKFLOW       } from '../subworkflows/local/alignment_workflow/main'
+include { SAMPLE_QC_WORKFLOW       } from '../subworkflows/local/sample_qc_workflow/main'
+include { VARIANT_CALLING_WORKFLOW } from '../subworkflows/local/variant_calling_workflow/main'
+include { paramsSummaryMap         } from 'plugin/nf-schema'
+include { paramsSummaryMultiqc     } from '../subworkflows/nf-core/utils_nfcore_pipeline'
+include { softwareVersionsToYAML   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
+include { methodsDescriptionText   } from '../subworkflows/local/utils_nfcore_westray_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -29,11 +32,116 @@ workflow WESTRAY {
 
     def ch_versions = channel.empty()
     def ch_multiqc_files = channel.empty()
+    
     //
     // MODULE: Run FastQC
     //
     FASTQC(ch_samplesheet)
     ch_multiqc_files = ch_multiqc_files.mix(FASTQC.out.zip.map{ _meta, file -> file })
+
+    //
+    // Reference files.
+    // Use an existing BWA-MEM3 index if its files sit next to the FASTA and are
+    // named after it (as bwa-mem3 writes them); otherwise build one (bwa_index = null).
+    //
+    if (!params.fasta) {
+        error("No reference FASTA: supply --fasta (or --genome with an iGenomes key).")
+    }
+    if (!params.target_bed) {
+        error("No capture target BED: supply --target_bed.")
+    }
+    
+    def fasta       = file(params.fasta, checkIfExists: true)
+    def index_files = ['amb', 'ann', 'pac', 'bwt.2bit.64'].collect { ext -> file("${fasta}.${ext}") }
+    def bwa_index   = index_files.every { index_file -> index_file.exists() } ? fasta.parent : null
+    
+    if (!bwa_index) {
+        log.info "No BWA-MEM3 index found next to ${fasta}: one will be built."
+    }
+    
+    // Same for the samtools .fai index (<fasta>.fai)
+    def fai = file("${fasta}.fai").exists() ? file("${fasta}.fai") : null
+    
+    if (!fai) {
+        log.info "No .fai index found next to ${fasta}: one will be built."
+    }
+    
+    // Same for the Picard sequence dictionary: <basename>.dict (Picard/GATK convention) or <fasta>.dict
+    def dict = [ file("${fasta.parent}/${fasta.baseName}.dict"), file("${fasta}.dict") ].find { dict_file -> dict_file.exists() }
+    
+    if (!dict) {
+        log.info "No sequence dictionary found next to ${fasta}: one will be built."
+    }
+    
+    def target_bed = file(params.target_bed, checkIfExists: true)
+    
+    // Without the kit's bait BED, the targets stand in for the baits (a slight underestimate of on-bait metrics)
+    def bait_bed   = params.bait_bed ? file(params.bait_bed, checkIfExists: true) : target_bed
+
+    //
+    // SUBWORKFLOW: Trim, align, mark duplicates and QC reads
+    // (fastp, BWA-MEM3, sambamba, samtools, mosdepth, Picard CollectHsMetrics)
+    //
+    ALIGNMENT_WORKFLOW(
+        ch_samplesheet,
+        fasta,
+        bwa_index,
+        fai,
+        dict,
+        target_bed,
+        bait_bed
+    )
+
+    ch_multiqc_files = ch_multiqc_files.mix(
+        ALIGNMENT_WORKFLOW.out.fastp_json
+            .mix(
+                ALIGNMENT_WORKFLOW.out.flagstat, ALIGNMENT_WORKFLOW.out.stats,
+                ALIGNMENT_WORKFLOW.out.mosdepth_global, ALIGNMENT_WORKFLOW.out.mosdepth_summary, ALIGNMENT_WORKFLOW.out.mosdepth_region,
+                ALIGNMENT_WORKFLOW.out.hsmetrics
+            )
+            .map { _meta, report -> report }
+    )
+
+    //
+    // SUBWORKFLOW: Sample identity, relatedness and sex (somalier) and contamination (VerifyBamID2).
+    // Each tool is skipped if its resource files aren't supplied.
+    //
+    def somalier_sites  = params.somalier_sites ? file(params.somalier_sites, checkIfExists: true) : null
+    def somalier_ped    = params.somalier_ped   ? file(params.somalier_ped,   checkIfExists: true) : null
+    def verifybamid_svd = params.verifybamid_svd_prefix
+        ? ['UD', 'mu', 'bed'].collect { ext -> file("${params.verifybamid_svd_prefix}.${ext}", checkIfExists: true) }
+        : null
+
+    SAMPLE_QC_WORKFLOW(
+        ALIGNMENT_WORKFLOW.out.bam_bai,
+        ALIGNMENT_WORKFLOW.out.fasta,
+        ALIGNMENT_WORKFLOW.out.fai,
+        somalier_sites,
+        somalier_ped,
+        verifybamid_svd,
+        fasta
+    )
+
+    ch_multiqc_files = ch_multiqc_files.mix(
+        SAMPLE_QC_WORKFLOW.out.somalier_pairs
+            .mix(SAMPLE_QC_WORKFLOW.out.somalier_samples, SAMPLE_QC_WORKFLOW.out.verifybamid)
+            .map { _meta, report -> report }
+    )
+
+    //
+    // SUBWORKFLOW: Germline variant calling with DeepVariant (WES model) over the padded targets
+    //
+    VARIANT_CALLING_WORKFLOW(
+        ALIGNMENT_WORKFLOW.out.bam_bai,
+        ALIGNMENT_WORKFLOW.out.fasta,
+        ALIGNMENT_WORKFLOW.out.fai,
+        target_bed,
+        params.deepvariant_padding
+    )
+
+    ch_multiqc_files = ch_multiqc_files.mix(
+        VARIANT_CALLING_WORKFLOW.out.stats.map { _meta, stats -> stats }
+    )
 
     //
     // Collate and save software versions
