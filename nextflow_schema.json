@@ -125,7 +125,7 @@
                 "verifybamid_svd_prefix": {
                     "type": "string",
                     "description": "VerifyBamID2 SVD resource prefix: `<prefix>.UD`, `<prefix>.mu` and `<prefix>.bed` must exist.",
-                    "help_text": "e.g. the exome resource shipped with VerifyBamID2, `1000g.phase3.10k.b38_chr.exome.vcf.gz.dat` (GRCh38, chr-prefixed contigs).",
+                    "help_text": "e.g. the exome resource shipped with VerifyBamID2, `1000g.phase3.10k.b38.exome.vcf.gz.dat` (GRCh38, chr-prefixed contigs).",
                     "fa_icon": "fas fa-vial"
                 }
             }
