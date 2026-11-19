@@ -163,6 +163,40 @@
                 }
             }
         },
+        "annotation_options": {
+            "title": "Annotation options",
+            "type": "object",
+            "fa_icon": "fas fa-tags",
+            "description": "Variant annotation with Ensembl VEP. Skipped if --vep_cache isn't given.",
+            "properties": {
+                "vep_cache": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "VEP cache directory, holding homo_sapiens_merged/<version>_GRCh38/.",
+                    "help_text": "The merged (Ensembl + RefSeq) cache is used. Its version must match the VEP release in the ensemblvep/vep module (115). If not given, VEP annotation is skipped.",
+                    "fa_icon": "fas fa-folder-open"
+                },
+                "vep_cache_version": {
+                    "type": "integer",
+                    "default": 115,
+                    "description": "VEP cache version; must match the VEP release (115).",
+                    "fa_icon": "fas fa-code-branch"
+                },
+                "vep_genome": {
+                    "type": "string",
+                    "default": "GRCh38",
+                    "description": "Assembly name passed to VEP.",
+                    "fa_icon": "fas fa-dna"
+                },
+                "vep_species": {
+                    "type": "string",
+                    "default": "homo_sapiens",
+                    "description": "Species name passed to VEP.",
+                    "fa_icon": "fas fa-dna"
+                }
+            }
+        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",
@@ -326,6 +360,9 @@
         },
         {
             "$ref": "#/$defs/variant_calling_options"
+        },
+        {
+            "$ref": "#/$defs/annotation_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

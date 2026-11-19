@@ -8,6 +8,7 @@ include { MULTIQC                  } from '../modules/nf-core/multiqc/main'
 include { ALIGNMENT_WORKFLOW       } from '../subworkflows/local/alignment_workflow/main'
 include { SAMPLE_QC_WORKFLOW       } from '../subworkflows/local/sample_qc_workflow/main'
 include { VARIANT_CALLING_WORKFLOW } from '../subworkflows/local/variant_calling_workflow/main'
+include { ANNOTATION_WORKFLOW      } from '../subworkflows/local/annotation_workflow/main'
 include { paramsSummaryMap         } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc     } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -145,6 +146,23 @@ workflow WESTRAY {
     ch_multiqc_files = ch_multiqc_files.mix(
         VARIANT_CALLING_WORKFLOW.out.stats.map { _meta, stats -> stats }
     )
+
+    //
+    // SUBWORKFLOW: Annotate the clean VCF with VEP (skipped if --vep_cache isn't given)
+    //
+    if (params.vep_cache) {
+        ANNOTATION_WORKFLOW(
+            VARIANT_CALLING_WORKFLOW.out.vcf_clean,
+            ALIGNMENT_WORKFLOW.out.fasta,
+            file(params.vep_cache, checkIfExists: true),
+            params.vep_genome,
+            params.vep_species,
+            params.vep_cache_version
+        )
+        ch_multiqc_files = ch_multiqc_files.mix(ANNOTATION_WORKFLOW.out.report)
+    } else {
+        log.warn "No --vep_cache given: skipping VEP annotation."
+    }
 
     //
     // Collate and save software versions

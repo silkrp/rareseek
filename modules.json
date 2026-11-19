@@ -51,6 +51,11 @@
                         "installed_by": ["deepvariant"],
                         "patch": "modules/nf-core/deepvariant/postprocessvariants/deepvariant-postprocessvariants.diff"
                     },
+                    "ensemblvep/vep": {
+                        "branch": "master",
+                        "git_sha": "251885fdb29eca03523d326aca5c827d1f6bdfeb",
+                        "installed_by": ["modules"]
+                    },
                     "fastp": {
                         "branch": "master",
                         "git_sha": "697192edd1bd7a330a5edbc4eb2f0f69ecfbb6ce",
