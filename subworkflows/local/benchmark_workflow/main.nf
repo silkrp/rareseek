@@ -9,6 +9,8 @@
 //  - clean VCF per stratification (e.g. GIAB homopolymers, segdups, low mappability), if
 //    --benchmark_stratifications is given
 //  - ROC plots (SNV and non-SNV) per sample
+//  - hap.py (GA4GH standard, vcfeval engine) on the clean VCF, with the same stratifications;
+//    its summary.csv is read by MultiQC
 //
 
 include { RTGTOOLS_FORMAT             } from '../../../modules/nf-core/rtgtools/format/main'
@@ -16,6 +18,7 @@ include { RTGTOOLS_VCFEVAL            } from '../../../modules/nf-core/rtgtools/
 include { RTGTOOLS_ROCPLOT            } from '../../../modules/nf-core/rtgtools/rocplot/main'
 include { BEDTOOLS_INTERSECT          } from '../../../modules/nf-core/bedtools/intersect/main'
 include { RTGTOOLS_VCFEVAL_STRATIFIED } from '../../../modules/local/rtgtools_vcfeval_stratified/main'
+include { HAPPY_HAPPY                 } from '../../../modules/nf-core/happy/happy/main'
 
 workflow BENCHMARK_WORKFLOW {
 
@@ -27,6 +30,7 @@ workflow BENCHMARK_WORKFLOW {
     ch_padded_bed    // channel: path(bed) padded calling regions, value channel
     stratifications  // list: [ path(tsv), [ path(bed), ... ] ] stratification BEDs, or null to skip
     fasta            // path: reference FASTA
+    ch_fai           // channel: [ val(meta), path(fai) ], value channel (for hap.py)
     sdf              // path: RTG SDF of the reference, or null to build one
 
     main:
@@ -92,19 +96,25 @@ workflow BENCHMARK_WORKFLOW {
     RTGTOOLS_ROCPLOT(ch_roc)
 
     //
-    // MODULES: Stratified results (clean VCF, genotype and allele matching). Evaluation regions =
-    // truth confident regions within the targets; then one vcfeval per stratification BED.
+    // MODULE: truth confident regions within the targets, per sample (evaluation regions for the
+    // stratified vcfeval runs, and hap.py's target regions)
+    //
+    BEDTOOLS_INTERSECT(
+        ch_truth.map { id, _truth_vcf, _truth_tbi, truth_bed -> [ [ id: id ], truth_bed, target_bed ] },
+        [ [:], [] ],    // no genome file
+        'bed'
+    )
+    def ch_eval_bed = BEDTOOLS_INTERSECT.out.intersect.map { meta, bed -> [ meta.id, bed ] }
+
+    //
+    // MODULES: Stratified results (clean VCF, genotype and allele matching), one vcfeval per
+    // stratification BED within the evaluation regions.
     //
     def ch_stratified = channel.empty()
     if (stratifications) {
-        BEDTOOLS_INTERSECT(
-            ch_truth.map { id, _truth_vcf, _truth_tbi, truth_bed -> [ [ id: id ], truth_bed, target_bed ] },
-            [ [:], [] ],    // no genome file
-            'bed'
-        )
         def ch_strat_queries = ch_sample_vcfs
             .filter { _id, meta, _vcf, _tbi, _truth_vcf, _truth_tbi, _truth_bed -> meta.vcf_set == 'clean' }
-            .combine(BEDTOOLS_INTERSECT.out.intersect.map { meta, bed -> [ meta.id, bed ] }, by: 0)
+            .combine(ch_eval_bed, by: 0)
             .combine(channel.of('genotype', 'allele'))
             .map { _id, meta, vcf, tbi, truth_vcf, truth_tbi, _truth_bed, eval_bed, match ->
                 [ meta + [ match: match ], vcf, tbi, truth_vcf, truth_tbi, eval_bed ]
@@ -121,11 +131,43 @@ workflow BENCHMARK_WORKFLOW {
             )
     }
 
+    //
+    // MODULE: hap.py with the vcfeval engine on the clean VCF, restricted (-T) to the truth confident
+    // regions within the targets, stratified if stratifications are given. Stratification BEDs are
+    // staged flat, so hap.py gets a TSV of name <tab> BED file name.
+    //
+    def ch_happy_strat_tsv  = channel.value([ [:], [] ])
+    def ch_happy_strat_beds = channel.value([ [:], [] ])
+    if (stratifications) {
+        def (strat_tsv, strat_beds) = stratifications
+        def happy_lines = strat_tsv.readLines().findAll { line -> line.trim() }.collect { line ->
+            def f = line.split('\t'); "${f[0]}\t${file(f[1]).name}"
+        }
+        ch_happy_strat_tsv  = channel.of(happy_lines.join('\n'))
+            .collectFile(name: 'happy_stratifications.tsv', newLine: true)
+            .map { tsv -> [ [ id: 'stratifications' ], tsv ] }
+            .first()
+        ch_happy_strat_beds = channel.value([ [ id: 'stratifications' ], strat_beds ])
+    }
+    HAPPY_HAPPY(
+        ch_sample_vcfs
+            .filter { _id, meta, _vcf, _tbi, _truth_vcf, _truth_tbi, _truth_bed -> meta.vcf_set == 'clean' }
+            .combine(ch_eval_bed, by: 0)
+            .map { _id, meta, vcf, _tbi, truth_vcf, _truth_tbi, _truth_bed, eval_bed -> [ meta, vcf, truth_vcf, [], eval_bed ] },
+        channel.value([ [ id: fasta.baseName ], fasta ]),
+        ch_fai,
+        [ [:], [] ],        // no separate confident-regions BED: -T already restricts to it
+        ch_happy_strat_tsv,
+        ch_happy_strat_beds,
+        ch_sdf
+    )
+
     emit:
     summary    = ch_summary                  // channel: path(benchmark_mqc.tsv) for MultiQC
     stratified = ch_stratified               // channel: path(benchmark_stratified_mqc.tsv) for MultiQC
     vcfeval    = RTGTOOLS_VCFEVAL.out.summary  // channel: [ val(meta), path(summary.txt) ]
     roc_png    = RTGTOOLS_ROCPLOT.out.png    // channel: [ val(meta), path(png) ]
+    happy      = HAPPY_HAPPY.out.summary_csv // channel: [ val(meta), path(summary.csv) ] for MultiQC
     versions   = ch_versions
 }
 

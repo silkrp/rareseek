@@ -68,6 +68,14 @@ two VCFs with the truth set, in two matching modes, so there are four main compa
   [GIAB genome stratifications v3.6](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/)
   (15 of the 189 GRCh38 ones, md5-checked) and writes `westray_stratifications.tsv`.
   Each stratification is restricted to the truth confident regions within the targets.
+- **hap.py:** the clean VCF is also compared with [hap.py](https://github.com/Illumina/hap.py),
+  the GA4GH standard benchmarking tool, using its vcfeval engine (so matching is the same as
+  above), restricted to the truth confident regions within the targets and stratified with the
+  same stratifications. Its `summary.csv` appears in MultiQC (SNP and INDEL sections) and
+  `extended.csv` has the per-stratification metrics, including `FP.gt` (genotype mismatches).
+  hap.py runs in a Seqera Containers image with hap.py 0.3.15 and RTG Tools 3.13
+  (`community.wave.seqera.io/library/hap.py_rtg-tools:5de06c00cb4eb89f`); the nf-core
+  `happy/happy` module is patched to use it and to take the RTG SDF.
 
 ## Output
 
@@ -82,6 +90,7 @@ two VCFs with the truth set, in two matching modes, so there are four main compa
 │   ├── <id>.<vcf>.<match>.<regions>.fn.vcf.gz                   # false negatives: truth variants missed
 │   └── <id>.<vcf>.<match>.<regions>.{snp,non_snp,weighted}_roc.tsv.gz  # ROC data by GQ threshold
 ├── stratified/<id>.clean.<match>.stratified.tsv                 # per-sample stratified rows
+├── happy/<id>.clean.happy.{summary.csv,extended.csv,roc.*.csv.gz,vcf.gz,...}  # hap.py outputs
 └── roc/<id>.{SNV,non-SNV}_roc.{png,svg}                         # ROC plots (target-region runs)
 ```
 
@@ -97,7 +106,6 @@ errors, e.g. in IGV.
   Public GIAB exome data from other capture kits is fine for testing the workflow itself.
 - **Check the truth set's coverage.** For example, the HG002 v4.2.1 small-variant benchmark covers
   chromosomes 1-22 only (as its file names say), so chrX/chrY calling isn't assessed with it.
-- **Stratified results use vcfeval, not hap.py.** hap.py (GA4GH's standard benchmarking tool)
-  would need its vcfeval engine, and the nf-core hap.py container doesn't include RTG Tools, so
-  the pipeline runs vcfeval once per stratification instead (same matching, per-region results).
+- **vcfeval and hap.py should agree.** Both use vcfeval matching; the vcfeval tables add the
+  raw VCF, allele-only matching and the padded regions, hap.py adds GA4GH-standard outputs.
 - The ROC files and plots use DeepVariant's GQ as the score.

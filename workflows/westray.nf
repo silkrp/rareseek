@@ -202,9 +202,14 @@ workflow WESTRAY {
             VARIANT_CALLING_WORKFLOW.out.regions,
             stratifications,
             fasta,
+            ALIGNMENT_WORKFLOW.out.fai,
             sdf
         )
-        ch_multiqc_files = ch_multiqc_files.mix(BENCHMARK_WORKFLOW.out.summary, BENCHMARK_WORKFLOW.out.stratified)
+        ch_multiqc_files = ch_multiqc_files.mix(
+            BENCHMARK_WORKFLOW.out.summary,
+            BENCHMARK_WORKFLOW.out.stratified,
+            BENCHMARK_WORKFLOW.out.happy.map { _meta, csv -> csv }
+        )
     }
 
     //
