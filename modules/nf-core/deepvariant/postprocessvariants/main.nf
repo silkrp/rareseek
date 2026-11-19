@@ -13,6 +13,7 @@ process DEEPVARIANT_POSTPROCESSVARIANTS {
     tuple val(meta2), path(fasta)
     tuple val(meta3), path(fai)
     tuple val(meta4), path(gzi)
+    tuple val(meta5), path(par_bed)
 
     output:
     tuple val(meta), path("${prefix}.vcf.gz")             , emit: vcf
@@ -35,6 +36,7 @@ process DEEPVARIANT_POSTPROCESSVARIANTS {
     prefix = task.ext.prefix ?: "${meta.id}"
 
     def regions = intervals ? "--regions ${intervals}" : ""
+    def par_regions = par_bed ? "--par_regions_bed=${par_bed}" : ""
     def variant_calls_tfrecord_name = variant_calls_tfrecord_files[0].name.replaceFirst(/-\d{5}-of-\d{5}/, "")
 
     def gvcf_matcher = gvcf_tfrecords[0].baseName =~ /^(.+)-\d{5}-of-(\d{5})$/
@@ -90,6 +92,7 @@ process DEEPVARIANT_POSTPROCESSVARIANTS {
         --nonvariant_site_tfrecord_path "${gvcf_tfrecords_logical_name}" \\
         --gvcf_outfile "${prefix}.g.vcf.gz" \\
         ${regions} \\
+        ${par_regions} \\
         ${small_model_arg} \\
         ${phased_inputs_arg} \\
         --cpus $task.cpus

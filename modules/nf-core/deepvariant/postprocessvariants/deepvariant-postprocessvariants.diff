@@ -1,0 +1,54 @@
+Changes in component 'nf-core/deepvariant/postprocessvariants'
+Changes in 'deepvariant/postprocessvariants/main.nf':
+--- modules/nf-core/deepvariant/postprocessvariants/main.nf
++++ modules/nf-core/deepvariant/postprocessvariants/main.nf
+@@ -13,6 +13,7 @@
+     tuple val(meta2), path(fasta)
+     tuple val(meta3), path(fai)
+     tuple val(meta4), path(gzi)
++    tuple val(meta5), path(par_bed)
+ 
+     output:
+     tuple val(meta), path("${prefix}.vcf.gz")             , emit: vcf
+@@ -35,6 +36,7 @@
+     prefix = task.ext.prefix ?: "${meta.id}"
+ 
+     def regions = intervals ? "--regions ${intervals}" : ""
++    def par_regions = par_bed ? "--par_regions_bed=${par_bed}" : ""
+     def variant_calls_tfrecord_name = variant_calls_tfrecord_files[0].name.replaceFirst(/-\d{5}-of-\d{5}/, "")
+ 
+     def gvcf_matcher = gvcf_tfrecords[0].baseName =~ /^(.+)-\d{5}-of-(\d{5})$/
+@@ -90,6 +92,7 @@
+         --nonvariant_site_tfrecord_path "${gvcf_tfrecords_logical_name}" \\
+         --gvcf_outfile "${prefix}.g.vcf.gz" \\
+         ${regions} \\
++        ${par_regions} \\
+         ${small_model_arg} \\
+         ${phased_inputs_arg} \\
+         --cpus $task.cpus
+
+Changes in 'deepvariant/postprocessvariants/meta.yml':
+--- modules/nf-core/deepvariant/postprocessvariants/meta.yml
++++ modules/nf-core/deepvariant/postprocessvariants/meta.yml
+@@ -89,6 +89,16 @@
+         description: GZI index of reference fasta file
+         pattern: "*.gzi"
+         ontologies: []
++  - - meta5:
++        type: map
++        description: |
++          Groovy Map containing information about the PAR BED file
++          e.g. [ id:'GRCh38_PAR' ]
++    - par_bed:
++        type: file
++        description: BED file of pseudoautosomal regions, left diploid when --haploid_contigs is set (optional)
++        pattern: "*.bed"
++        ontologies: []
+ output:
+   vcf:
+     - - meta:
+
+'modules/nf-core/deepvariant/postprocessvariants/tests/nextflow.config' is unchanged
+'modules/nf-core/deepvariant/postprocessvariants/tests/main.nf.test' is unchanged
+'modules/nf-core/deepvariant/postprocessvariants/tests/main.nf.test.snap' is unchanged
+************************************************************

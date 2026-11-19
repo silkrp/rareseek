@@ -42,7 +42,8 @@ workflow DEEPVARIANT {
         ch_postproc_input,
         ch_fasta,
         ch_fai,
-        ch_gzi
+        ch_gzi,
+        ch_par_bed
     )
 
     emit:

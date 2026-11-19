@@ -89,6 +89,16 @@ input:
         description: GZI index of reference fasta file
         pattern: "*.gzi"
         ontologies: []
+  - - meta5:
+        type: map
+        description: |
+          Groovy Map containing information about the PAR BED file
+          e.g. [ id:'GRCh38_PAR' ]
+    - par_bed:
+        type: file
+        description: BED file of pseudoautosomal regions, left diploid when --haploid_contigs is set (optional)
+        pattern: "*.bed"
+        ontologies: []
 output:
   vcf:
     - - meta:

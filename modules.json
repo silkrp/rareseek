@@ -38,7 +38,8 @@
                     "deepvariant/postprocessvariants": {
                         "branch": "master",
                         "git_sha": "80372a8afdb84c59d8634eaa4afa19ea4c6acc3d",
-                        "installed_by": ["deepvariant"]
+                        "installed_by": ["deepvariant"],
+                        "patch": "modules/nf-core/deepvariant/postprocessvariants/deepvariant-postprocessvariants.diff"
                     },
                     "fastp": {
                         "branch": "master",
@@ -113,7 +114,8 @@
                     "deepvariant": {
                         "branch": "master",
                         "git_sha": "80372a8afdb84c59d8634eaa4afa19ea4c6acc3d",
-                        "installed_by": ["subworkflows"]
+                        "installed_by": ["subworkflows"],
+                        "patch": "subworkflows/nf-core/deepvariant/deepvariant.diff"
                     },
                     "utils_nextflow_pipeline": {
                         "branch": "master",

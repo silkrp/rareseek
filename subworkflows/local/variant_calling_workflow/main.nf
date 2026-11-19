@@ -17,6 +17,7 @@ workflow VARIANT_CALLING_WORKFLOW {
     ch_fai          // channel: [ val(meta), path(fai) ], value channel
     target_bed      // path: BED of capture target regions
     padding         // val: bp added to each side of every target region
+    par_bed         // path: BED of pseudoautosomal regions (kept diploid for haploid-called samples)
 
     main:
     ch_versions = channel.empty()
@@ -40,7 +41,7 @@ workflow VARIANT_CALLING_WORKFLOW {
         ch_fasta,
         ch_fai,
         [ [:], [] ],    // no .gzi: the FASTA isn't bgzip-compressed
-        [ [:], [] ],    // no PAR BED: chrX/chrY are called as diploid (see todo.txt)
+        channel.value([ [ id: par_bed.baseName ], par_bed ]), // PARs stay diploid in male samples (haploid flags in conf/modules.config)
         false           // no read phasing
     )
 

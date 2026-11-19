@@ -143,6 +143,23 @@
                     "description": "Bases added to each side of every target region before variant calling.",
                     "help_text": "Lets DeepVariant call variants just outside the capture targets, such as at splice sites. Padded regions are clipped at contig ends and overlaps are merged.",
                     "fa_icon": "fas fa-arrows-alt-h"
+                },
+                "haploid_contigs": {
+                    "type": "string",
+                    "default": "chrX,chrY",
+                    "description": "Contigs called as haploid for samples declared male in the samplesheet.",
+                    "help_text": "Passed to DeepVariant as `--haploid_contigs` for samples with `sex` = `male`. Positions in `--par_bed` stay diploid. Samples declared female or unknown are called as diploid everywhere.",
+                    "fa_icon": "fas fa-venus-mars"
+                },
+                "par_bed": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.bed$",
+                    "default": "${projectDir}/assets/GRCh38_PAR.bed",
+                    "description": "BED of pseudoautosomal regions, kept diploid when haploid calling is used.",
+                    "help_text": "Defaults to DeepVariant's GRCh38 PAR BED (chr-prefixed), shipped in `assets/`. Must match the contig names of `--fasta`.",
+                    "fa_icon": "far fa-file-alt"
                 }
             }
         },

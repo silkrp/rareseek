@@ -1,0 +1,26 @@
+Changes in component 'nf-core/deepvariant'
+Changes in 'deepvariant/main.nf':
+--- subworkflows/nf-core/deepvariant/main.nf
++++ subworkflows/nf-core/deepvariant/main.nf
+@@ -42,7 +42,8 @@
+         ch_postproc_input,
+         ch_fasta,
+         ch_fai,
+-        ch_gzi
++        ch_gzi,
++        ch_par_bed
+     )
+ 
+     emit:
+
+'subworkflows/nf-core/deepvariant/README.md' is unchanged
+'subworkflows/nf-core/deepvariant/meta.yml' is unchanged
+'subworkflows/nf-core/deepvariant/tests/nextflow.config' is unchanged
+'subworkflows/nf-core/deepvariant/tests/ont_profile.config' is unchanged
+'subworkflows/nf-core/deepvariant/tests/main.nf.test' is unchanged
+'subworkflows/nf-core/deepvariant/tests/disable-small-model.conf' is unchanged
+'subworkflows/nf-core/deepvariant/tests/equality.nf.test' is unchanged
+'subworkflows/nf-core/deepvariant/tests/deepvariant-workflow-and-process-equality-tester.nf' is unchanged
+'subworkflows/nf-core/deepvariant/tests/main.nf.test.snap' is unchanged
+'subworkflows/nf-core/deepvariant/tests/pacbio_profile.config' is unchanged
+************************************************************

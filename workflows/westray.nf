@@ -114,6 +114,7 @@ workflow WESTRAY {
 
     SAMPLE_QC_WORKFLOW(
         ALIGNMENT_WORKFLOW.out.bam_bai,
+        ALIGNMENT_WORKFLOW.out.mosdepth_summary,
         ALIGNMENT_WORKFLOW.out.fasta,
         ALIGNMENT_WORKFLOW.out.fai,
         somalier_sites,
@@ -125,7 +126,8 @@ workflow WESTRAY {
     ch_multiqc_files = ch_multiqc_files.mix(
         SAMPLE_QC_WORKFLOW.out.somalier_pairs
             .mix(SAMPLE_QC_WORKFLOW.out.somalier_samples, SAMPLE_QC_WORKFLOW.out.verifybamid)
-            .map { _meta, report -> report }
+            .map { _meta, report -> report },
+        SAMPLE_QC_WORKFLOW.out.sex_check
     )
 
     //
@@ -136,7 +138,8 @@ workflow WESTRAY {
         ALIGNMENT_WORKFLOW.out.fasta,
         ALIGNMENT_WORKFLOW.out.fai,
         target_bed,
-        params.deepvariant_padding
+        params.deepvariant_padding,
+        file(params.par_bed, checkIfExists: true)
     )
 
     ch_multiqc_files = ch_multiqc_files.mix(
