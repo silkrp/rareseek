@@ -183,16 +183,28 @@ workflow WESTRAY {
         if (!sdf) {
             log.info "No RTG SDF found next to ${fasta}: one will be built."
         }
+        // Stratifications: TSV of name <tab> BED path (relative to the TSV's folder, or absolute)
+        def stratifications = null
+        if (params.benchmark_stratifications) {
+            def strat_tsv  = file(params.benchmark_stratifications, checkIfExists: true)
+            def strat_beds = strat_tsv.readLines().findAll { line -> line.trim() }.collect { line ->
+                def bed = line.split('\t')[1]
+                file(bed.startsWith('/') ? bed : "${strat_tsv.parent}/${bed}", checkIfExists: true)
+            }
+            stratifications = [ strat_tsv, strat_beds ]
+        }
 
         BENCHMARK_WORKFLOW(
             VARIANT_CALLING_WORKFLOW.out.vcf.join(VARIANT_CALLING_WORKFLOW.out.vcf_index, failOnMismatch: true),
             VARIANT_CALLING_WORKFLOW.out.vcf_clean.join(VARIANT_CALLING_WORKFLOW.out.vcf_clean_index, failOnMismatch: true),
             ch_truth,
             target_bed,
+            VARIANT_CALLING_WORKFLOW.out.regions,
+            stratifications,
             fasta,
             sdf
         )
-        ch_multiqc_files = ch_multiqc_files.mix(BENCHMARK_WORKFLOW.out.summary)
+        ch_multiqc_files = ch_multiqc_files.mix(BENCHMARK_WORKFLOW.out.summary, BENCHMARK_WORKFLOW.out.stratified)
     }
 
     //

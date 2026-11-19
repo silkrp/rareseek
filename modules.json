@@ -20,6 +20,11 @@
                         "git_sha": "b489eb2587cb508cc9eef65c53f04f7419b5f6d9",
                         "installed_by": ["modules"]
                     },
+                    "bedtools/intersect": {
+                        "branch": "master",
+                        "git_sha": "be3c61e25408f7f388ae00408cff73077e04f98c",
+                        "installed_by": ["modules"]
+                    },
                     "bedtools/slop": {
                         "branch": "master",
                         "git_sha": "be3c61e25408f7f388ae00408cff73077e04f98c",
@@ -89,6 +94,11 @@
                     "rtgtools/format": {
                         "branch": "master",
                         "git_sha": "7b3452a23773f687ededb4befd037920e5a51341",
+                        "installed_by": ["modules"]
+                    },
+                    "rtgtools/rocplot": {
+                        "branch": "master",
+                        "git_sha": "ab771f1da1b7c3b4fde356f82ed20d01c95fd1c5",
                         "installed_by": ["modules"]
                     },
                     "rtgtools/vcfeval": {

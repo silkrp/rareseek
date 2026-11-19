@@ -31,6 +31,7 @@ nextflow run labgenetics-qeuh/westray \
     --fasta GRCh38.fna \
     --target_bed targets.bed \
     --benchmark_truth truth.csv \
+    --benchmark_stratifications westray_stratifications.tsv \
     -profile docker
 ```
 
@@ -41,7 +42,7 @@ publishes it to `<outdir>/reference/`. Copy it next to the FASTA to skip the bui
 ## What is compared
 
 For each listed sample, [RTG vcfeval](https://github.com/RealTimeGenomics/rtg-tools) compares
-two VCFs with the truth set, in two matching modes, so there are four comparisons:
+two VCFs with the truth set, in two matching modes, so there are four main comparisons:
 
 |              | `genotype` (genotype must match)  | `allele` (`--squash-ploidy`, allele only) |
 | ------------ | --------------------------------- | ----------------------------------------- |
@@ -54,25 +55,40 @@ two VCFs with the truth set, in two matching modes, so there are four comparison
   differently (e.g. indel position in a repeat, split vs merged) still matches.
 - `genotype` vs `allele` separates the two error types. A variant counted wrong in `genotype` but
   right in `allele` was found, but with the wrong zygosity.
-- `raw` and `clean` should agree. A difference would point at the PASS filtering or
-  normalisation step.
+- `raw` and `clean` should agree. The `Raw vs clean` column checks this (`OK` / `DIFFERS`,
+  with a warning in the log); a difference would point at the PASS filtering or normalisation
+  step.
+- **Padded regions:** the clean VCF is also compared over the padded calling regions
+  (targets +/- `--deepvariant_padding`), shown as `Regions = padded`, to see how the target
+  flanks perform.
+- **Stratifications** (optional, `--benchmark_stratifications`): the clean VCF is also compared
+  within each stratification, e.g. homopolymers, segmental duplications, low mappability, MHC,
+  coding regions. The TSV lists `name <tab> BED path` (paths relative to the TSV or absolute).
+  `download_resources.sh` fetches a focused subset of the
+  [GIAB genome stratifications v3.6](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/)
+  (15 of the 189 GRCh38 ones, md5-checked) and writes `westray_stratifications.tsv`.
+  Each stratification is restricted to the truth confident regions within the targets.
 
 ## Output
 
 ```
 <outdir>/benchmark/
-├── benchmark_mqc.tsv     # summary table, also shown in the MultiQC report
-└── vcfeval/
-    ├── <id>.<vcf>.<match>.summary.txt                 # vcfeval summary (all calls / best GQ threshold)
-    ├── <id>.<vcf>.<match>.tp.vcf.gz, .tp-baseline.vcf.gz  # true positives (call / truth side)
-    ├── <id>.<vcf>.<match>.fp.vcf.gz                   # false positives: calls not in the truth set
-    ├── <id>.<vcf>.<match>.fn.vcf.gz                   # false negatives: truth variants missed
-    └── <id>.<vcf>.<match>.{snp,non_snp,weighted}_roc.tsv.gz  # ROC data by GQ threshold
+├── benchmark_mqc.tsv              # main table (targets + padded), also in the MultiQC report
+├── benchmark_stratified_mqc.tsv   # per-stratification table, also in MultiQC (if requested)
+├── vcfeval/
+│   ├── <id>.<vcf>.<match>.<regions>.summary.txt                 # vcfeval summary
+│   ├── <id>.<vcf>.<match>.<regions>.tp.vcf.gz, .tp-baseline.vcf.gz  # true positives (call / truth side)
+│   ├── <id>.<vcf>.<match>.<regions>.fp.vcf.gz                   # false positives: calls not in the truth set
+│   ├── <id>.<vcf>.<match>.<regions>.fn.vcf.gz                   # false negatives: truth variants missed
+│   └── <id>.<vcf>.<match>.<regions>.{snp,non_snp,weighted}_roc.tsv.gz  # ROC data by GQ threshold
+├── stratified/<id>.clean.<match>.stratified.tsv                 # per-sample stratified rows
+└── roc/<id>.{SNV,non-SNV}_roc.{png,svg}                         # ROC plots (target-region runs)
 ```
 
-`benchmark_mqc.tsv` gives TP, FP, FN, precision, recall and F1 for each comparison, **split into
-SNVs and non-SNVs** (indels etc.), with no score threshold. The FP and FN VCFs are the place to
-start when reviewing errors, e.g. in IGV.
+The tables give TP, FP, FN, precision, recall and F1 for each comparison, **split into SNVs and
+non-SNVs** (indels etc.), with no score threshold. `NA` means there was nothing to compare (e.g.
+no truth variants in a stratification). The FP and FN VCFs are the place to start when reviewing
+errors, e.g. in IGV.
 
 ## Notes
 
@@ -81,7 +97,7 @@ start when reviewing errors, e.g. in IGV.
   Public GIAB exome data from other capture kits is fine for testing the workflow itself.
 - **Check the truth set's coverage.** For example, the HG002 v4.2.1 small-variant benchmark covers
   chromosomes 1-22 only (as its file names say), so chrX/chrY calling isn't assessed with it.
-- **Results aren't yet stratified.** The table reports the whole target region. Performance in
-  difficult regions (homopolymers, segmental duplications, low mappability) needs the GIAB
-  stratification BEDs; this is planned.
-- The ROC files use DeepVariant's GQ as the score.
+- **Stratified results use vcfeval, not hap.py.** hap.py (GA4GH's standard benchmarking tool)
+  would need its vcfeval engine, and the nf-core hap.py container doesn't include RTG Tools, so
+  the pipeline runs vcfeval once per stratification instead (same matching, per-region results).
+- The ROC files and plots use DeepVariant's GQ as the score.

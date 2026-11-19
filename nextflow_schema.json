@@ -220,6 +220,15 @@
                     "description": "RTG SDF of the reference, for vcfeval.",
                     "help_text": "Default: <fasta basename>.sdf next to --fasta if present, otherwise built during the run and published to <outdir>/reference/.",
                     "fa_icon": "fas fa-folder-open"
+                },
+                "benchmark_stratifications": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.tsv$",
+                    "description": "TSV of stratifications (name <tab> BED path) for stratified benchmarking.",
+                    "help_text": "Each benchmarked sample's clean VCF is also compared within each stratification, e.g. the GIAB GRCh38 genome stratifications (homopolymers, segmental duplications, low mappability). BED paths may be relative to the TSV's folder. Only used with --benchmark_truth.",
+                    "fa_icon": "fas fa-layer-group"
                 }
             }
         },
