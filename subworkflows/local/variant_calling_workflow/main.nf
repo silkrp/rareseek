@@ -1,13 +1,15 @@
 //
 // Subworkflow for germline small-variant calling with DeepVariant (WES model).
 // Calls are restricted to the capture targets, padded so that variants just outside
-// them (e.g. at splice sites) are still called. Outputs a VCF and a gVCF per sample,
-// and bcftools stats on each VCF for MultiQC.
+// them (e.g. at splice sites) are still called. Outputs a VCF and a gVCF per sample, a clean
+// VCF (PASS only, normalised) for annotation and benchmarking, and bcftools stats for MultiQC.
 //
 
 include { BEDTOOLS_SLOP } from '../../../modules/nf-core/bedtools/slop/main'
 include { DEEPVARIANT   } from '../../nf-core/deepvariant/main'
 include { BCFTOOLS_STATS } from '../../../modules/nf-core/bcftools/stats/main'
+include { BCFTOOLS_VIEW  } from '../../../modules/nf-core/bcftools/view/main'
+include { BCFTOOLS_NORM  } from '../../../modules/nf-core/bcftools/norm/main'
 
 workflow VARIANT_CALLING_WORKFLOW {
 
@@ -58,6 +60,27 @@ workflow VARIANT_CALLING_WORKFLOW {
         [ [:], [] ]     // no reference: skips the indel repeat-context stats
     )
 
+    //
+    // MODULES: Clean VCF for annotation and benchmarking. Options in conf/modules.config.
+    // 1. Split multi-allelic sites and left-align indels against the reference, so the same
+    //    variant always has the same representation.
+    // 2. Keep PASS records (DeepVariant's VCF also holds RefCall/NoCall) where the sample carries
+    //    the ALT allele. Filtering after splitting matters: splitting e.g. a 0/1 site with two
+    //    ALTs gives a 0/0 record for the ALT the sample doesn't carry, which must be dropped.
+    // The raw VCF and gVCF are kept unchanged.
+    //
+    BCFTOOLS_NORM(
+        DEEPVARIANT.out.vcf.join(DEEPVARIANT.out.vcf_index, failOnMismatch: true), // [ meta, vcf, tbi ]
+        ch_fasta
+    )
+
+    BCFTOOLS_VIEW(
+        BCFTOOLS_NORM.out.vcf.join(BCFTOOLS_NORM.out.index, failOnMismatch: true),
+        [],     // no regions
+        [],     // no targets
+        []      // no samples file
+    )
+
     emit:
     regions    = ch_regions                  // channel: path(bed) padded calling regions
     vcf        = DEEPVARIANT.out.vcf         // channel: [ val(meta), path(vcf.gz) ]
@@ -65,5 +88,7 @@ workflow VARIANT_CALLING_WORKFLOW {
     gvcf       = DEEPVARIANT.out.gvcf        // channel: [ val(meta), path(g.vcf.gz) ]
     gvcf_index = DEEPVARIANT.out.gvcf_index  // channel: [ val(meta), path(g.vcf.gz.tbi) ]
     stats      = BCFTOOLS_STATS.out.stats    // channel: [ val(meta), path(bcftools_stats.txt) ] for MultiQC
+    vcf_clean       = BCFTOOLS_VIEW.out.vcf   // channel: [ val(meta), path(pass.norm.vcf.gz) ] normalised, PASS, carried alleles only
+    vcf_clean_index = BCFTOOLS_VIEW.out.index // channel: [ val(meta), path(pass.norm.vcf.gz.tbi) ]
     versions   = ch_versions
 }
