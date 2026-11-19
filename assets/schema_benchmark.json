@@ -1,0 +1,39 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/labgenetics-qeuh/westray/master/assets/schema_benchmark.json",
+    "title": "labgenetics-qeuh/westray pipeline - params.benchmark_truth schema",
+    "description": "Truth sets for benchmarking: one row per sample to compare (e.g. a GIAB sample).",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "sample": {
+                "type": [
+                    "string",
+                    "integer"
+                ],
+                "pattern": "^\\S+$",
+                "errorMessage": "Sample name must match a sample in --input and cannot contain spaces"
+            },
+            "truth_vcf": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "pattern": "^\\S+\\.vcf\\.gz$",
+                "errorMessage": "Truth VCF must exist and be bgzipped (.vcf.gz); a .tbi next to it is used if present"
+            },
+            "truth_bed": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "pattern": "^\\S+\\.bed$",
+                "errorMessage": "Truth confident-regions BED must exist (.bed)"
+            }
+        },
+        "required": [
+            "sample",
+            "truth_vcf",
+            "truth_bed"
+        ]
+    }
+}
