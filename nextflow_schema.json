@@ -138,7 +138,7 @@
             "properties": {
                 "deepvariant_padding": {
                     "type": "integer",
-                    "default": 100,
+                    "default": 50,
                     "minimum": 0,
                     "description": "Bases added to each side of every target region before variant calling.",
                     "help_text": "Lets DeepVariant call variants just outside the capture targets, such as at splice sites. Padded regions are clipped at contig ends and overlaps are merged.",
