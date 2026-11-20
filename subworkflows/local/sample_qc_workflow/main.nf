@@ -105,7 +105,8 @@ workflow SAMPLE_QC_WORKFLOW {
             ch_bam_bai,
             channel.value(verifybamid_svd),
             [],     // no reference VCF: the SVD resource is used instead
-            fasta
+            fasta,
+            ch_fai.map { _meta, fai -> fai } // patched module input: staged so the .fai isn't rebuilt
         )
         ch_verifybamid = VERIFYBAMID_VERIFYBAMID2.out.self_sm
     } else {

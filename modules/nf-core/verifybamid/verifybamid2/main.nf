@@ -15,6 +15,7 @@ process VERIFYBAMID_VERIFYBAMID2 {
     tuple path(svd_ud), path(svd_mu), path(svd_bed)
     path refvcf
     path references
+    path fai        // patched: reference .fai, staged next to the FASTA so it isn't rebuilt per sample
 
     output:
     tuple val(meta), path("*.log")             , optional:true, emit: log

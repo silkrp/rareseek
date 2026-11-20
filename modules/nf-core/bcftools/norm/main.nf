@@ -13,6 +13,7 @@ process BCFTOOLS_NORM {
     input:
     tuple val(meta), path(vcf), path(tbi)
     tuple val(meta2), path(fasta)
+    tuple val(meta3), path(fai)     // patched: reference .fai, staged next to the FASTA so it isn't rebuilt per sample
 
     output:
     tuple val(meta), path("*.{vcf,vcf.gz,bcf,bcf.gz}"), emit: vcf

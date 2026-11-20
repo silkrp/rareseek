@@ -75,7 +75,8 @@ workflow VARIANT_CALLING_WORKFLOW {
     //
     BCFTOOLS_NORM(
         DEEPVARIANT.out.vcf.join(DEEPVARIANT.out.vcf_index, failOnMismatch: true), // [ meta, vcf, tbi ]
-        ch_fasta
+        ch_fasta,
+        ch_fai      // patched module input: staged so the .fai isn't rebuilt
     )
 
     BCFTOOLS_VIEW(
