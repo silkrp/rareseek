@@ -2,7 +2,8 @@
 // Subworkflow for germline small-variant calling with DeepVariant (WES model).
 // Calls are restricted to the capture targets, padded so that variants just outside
 // them (e.g. at splice sites) are still called. Outputs a VCF and a gVCF per sample, a clean
-// VCF (PASS only, normalised) for annotation and benchmarking, and bcftools stats for MultiQC.
+// VCF (PASS only, normalised, optionally flagged for difficult regions) for annotation and
+// benchmarking, and bcftools stats for MultiQC.
 //
 
 include { BEDTOOLS_SLOP } from '../../../modules/nf-core/bedtools/slop/main'
@@ -10,6 +11,7 @@ include { DEEPVARIANT   } from '../../nf-core/deepvariant/main'
 include { BCFTOOLS_STATS } from '../../../modules/nf-core/bcftools/stats/main'
 include { BCFTOOLS_VIEW  } from '../../../modules/nf-core/bcftools/view/main'
 include { BCFTOOLS_NORM  } from '../../../modules/nf-core/bcftools/norm/main'
+include { BCFTOOLS_ANNOTATE } from '../../../modules/nf-core/bcftools/annotate/main'
 
 workflow VARIANT_CALLING_WORKFLOW {
 
@@ -20,6 +22,8 @@ workflow VARIANT_CALLING_WORKFLOW {
     target_bed      // path: BED of capture target regions
     padding         // val: bp added to each side of every target region
     par_bed         // path: BED of pseudoautosomal regions (kept diploid for haploid-called samples)
+    difficult_bed   // path or null: bgzipped, tabix-indexed labelled BED of difficult regions
+                    //   (null: the clean VCF isn't flagged)
 
     main:
     ch_versions = channel.empty()
@@ -81,6 +85,30 @@ workflow VARIANT_CALLING_WORKFLOW {
         []      // no samples file
     )
 
+    //
+    // MODULE: Flag clean-VCF calls in difficult regions (segmental duplications, low mappability,
+    // MHC, repeats): INFO/DIFFICULT gets the overlapping region's label from difficult_bed's 4th
+    // column, e.g. SEGDUP,LOWMAP. Calls are flagged for review, not removed. Options in
+    // conf/modules.config. Skipped without a BED; the clean VCF is then BCFTOOLS_VIEW's.
+    //
+    def ch_vcf_clean       = BCFTOOLS_VIEW.out.vcf
+    def ch_vcf_clean_index = BCFTOOLS_VIEW.out.index
+    if (difficult_bed) {
+        BCFTOOLS_ANNOTATE(
+            BCFTOOLS_VIEW.out.vcf
+                .join(BCFTOOLS_VIEW.out.index, failOnMismatch: true)
+                .map { meta, vcf, tbi -> [
+                    meta, vcf, tbi,
+                    difficult_bed, file("${difficult_bed}.tbi", checkIfExists: true),
+                    [],     // no columns file: -c is set in conf/modules.config
+                    file("${projectDir}/assets/difficult_regions_header.txt", checkIfExists: true),
+                    []      // no chromosome renaming
+                ] }
+        )
+        ch_vcf_clean       = BCFTOOLS_ANNOTATE.out.vcf
+        ch_vcf_clean_index = BCFTOOLS_ANNOTATE.out.index
+    }
+
     emit:
     regions    = ch_regions                  // channel: path(bed) padded calling regions
     vcf        = DEEPVARIANT.out.vcf         // channel: [ val(meta), path(vcf.gz) ]
@@ -88,7 +116,7 @@ workflow VARIANT_CALLING_WORKFLOW {
     gvcf       = DEEPVARIANT.out.gvcf        // channel: [ val(meta), path(g.vcf.gz) ]
     gvcf_index = DEEPVARIANT.out.gvcf_index  // channel: [ val(meta), path(g.vcf.gz.tbi) ]
     stats      = BCFTOOLS_STATS.out.stats    // channel: [ val(meta), path(bcftools_stats.txt) ] for MultiQC
-    vcf_clean       = BCFTOOLS_VIEW.out.vcf   // channel: [ val(meta), path(pass.norm.vcf.gz) ] normalised, PASS, carried alleles only
-    vcf_clean_index = BCFTOOLS_VIEW.out.index // channel: [ val(meta), path(pass.norm.vcf.gz.tbi) ]
+    vcf_clean       = ch_vcf_clean        // channel: [ val(meta), path(pass.norm.vcf.gz) ] normalised, PASS, carried alleles only (+ INFO/DIFFICULT)
+    vcf_clean_index = ch_vcf_clean_index  // channel: [ val(meta), path(pass.norm.vcf.gz.tbi) ]
     versions   = ch_versions
 }

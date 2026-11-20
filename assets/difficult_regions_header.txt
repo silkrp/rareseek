@@ -1,0 +1,1 @@
+##INFO=<ID=DIFFICULT,Number=.,Type=String,Description="Difficult-to-map/call regions overlapping the variant, from --difficult_regions_bed (labels as built by download_resources.sh from the GIAB v3.6 stratifications: SEGDUP=segmental duplications, LOWMAP=low mappability, MHC=MHC region, REPEAT=tandem repeats and homopolymers). A flag for review, not a filter.">

@@ -160,6 +160,15 @@
                     "description": "BED of pseudoautosomal regions, kept diploid when haploid calling is used.",
                     "help_text": "Defaults to DeepVariant's GRCh38 PAR BED (chr-prefixed), shipped in `assets/`. Must match the contig names of `--fasta`.",
                     "fa_icon": "far fa-file-alt"
+                },
+                "difficult_regions_bed": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.bed\\.gz$",
+                    "description": "Labelled BED of difficult regions; calls overlapping them get INFO/DIFFICULT in the clean VCF.",
+                    "help_text": "bgzipped and tabix-indexed (`.tbi` alongside), four columns: chrom, start, end, label (e.g. `SEGDUP,LOWMAP`). The label is copied to `INFO/DIFFICULT` of every clean-VCF call overlapping the region; calls are flagged, not removed. `download_resources.sh` builds one from the GIAB v3.6 stratifications (segmental duplications, low mappability, MHC, tandem repeats/homopolymers). Skipped if not given.",
+                    "fa_icon": "far fa-file-alt"
                 }
             }
         },

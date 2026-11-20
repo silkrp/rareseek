@@ -140,12 +140,16 @@ workflow WESTRAY {
         ALIGNMENT_WORKFLOW.out.fai,
         target_bed,
         params.deepvariant_padding,
-        file(params.par_bed, checkIfExists: true)
+        file(params.par_bed, checkIfExists: true),
+        params.difficult_regions_bed ? file(params.difficult_regions_bed, checkIfExists: true) : null
     )
 
     ch_multiqc_files = ch_multiqc_files.mix(
         VARIANT_CALLING_WORKFLOW.out.stats.map { _meta, stats -> stats }
     )
+    if (!params.difficult_regions_bed) {
+        log.warn "No --difficult_regions_bed given: the clean VCF won't flag calls in difficult regions."
+    }
 
     //
     // SUBWORKFLOW: Annotate the clean VCF with VEP (skipped if --vep_cache isn't given)
