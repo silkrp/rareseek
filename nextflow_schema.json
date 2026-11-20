@@ -197,41 +197,6 @@
                 }
             }
         },
-        "benchmarking_options": {
-            "title": "Benchmarking options",
-            "type": "object",
-            "fa_icon": "fas fa-balance-scale",
-            "description": "Optional comparison with truth sets (e.g. Genome in a Bottle), for testing and validation.",
-            "properties": {
-                "benchmark_truth": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "schema": "assets/schema_benchmark.json",
-                    "pattern": "^\\S+\\.csv$",
-                    "description": "CSV of sample,truth_vcf,truth_bed: truth sets for the samples to benchmark.",
-                    "help_text": "Each listed sample's raw and clean VCFs are compared with its truth VCF by RTG vcfeval (genotype-aware and allele-only), within the truth confident regions restricted to --target_bed. Samples not listed are not benchmarked. If not given, benchmarking is skipped.",
-                    "fa_icon": "fas fa-file-csv"
-                },
-                "sdf": {
-                    "type": "string",
-                    "format": "directory-path",
-                    "exists": true,
-                    "description": "RTG SDF of the reference, for vcfeval.",
-                    "help_text": "Default: <fasta basename>.sdf next to --fasta if present, otherwise built during the run and published to <outdir>/reference/.",
-                    "fa_icon": "fas fa-folder-open"
-                },
-                "benchmark_stratifications": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "pattern": "^\\S+\\.tsv$",
-                    "description": "TSV of stratifications (name <tab> BED path) for stratified benchmarking.",
-                    "help_text": "Each benchmarked sample's clean VCF is also compared within each stratification, e.g. the GIAB GRCh38 genome stratifications (homopolymers, segmental duplications, low mappability). BED paths may be relative to the TSV's folder. Only used with --benchmark_truth.",
-                    "fa_icon": "fas fa-layer-group"
-                }
-            }
-        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",
@@ -398,9 +363,6 @@
         },
         {
             "$ref": "#/$defs/annotation_options"
-        },
-        {
-            "$ref": "#/$defs/benchmarking_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

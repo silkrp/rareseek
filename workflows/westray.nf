@@ -9,8 +9,6 @@ include { ALIGNMENT_WORKFLOW       } from '../subworkflows/local/alignment_workf
 include { SAMPLE_QC_WORKFLOW       } from '../subworkflows/local/sample_qc_workflow/main'
 include { VARIANT_CALLING_WORKFLOW } from '../subworkflows/local/variant_calling_workflow/main'
 include { ANNOTATION_WORKFLOW      } from '../subworkflows/local/annotation_workflow/main'
-include { BENCHMARK_WORKFLOW       } from '../subworkflows/local/benchmark_workflow/main'
-include { samplesheetToList        } from 'plugin/nf-schema'
 include { paramsSummaryMap         } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc     } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -164,52 +162,6 @@ workflow WESTRAY {
         ch_multiqc_files = ch_multiqc_files.mix(ANNOTATION_WORKFLOW.out.report)
     } else {
         log.warn "No --vep_cache given: skipping VEP annotation."
-    }
-
-    //
-    // SUBWORKFLOW: Optional benchmarking against truth sets (e.g. GIAB) with RTG vcfeval, for the
-    // samples listed in --benchmark_truth. The RTG SDF of the reference is used if found next to
-    // the FASTA (<basename>.sdf) or given with --sdf, otherwise built.
-    //
-    if (params.benchmark_truth) {
-        def ch_truth = channel
-            .fromList(samplesheetToList(params.benchmark_truth, "${projectDir}/assets/schema_benchmark.json"))
-            .map { sample, truth_vcf, truth_bed ->
-                def tbi = file("${truth_vcf}.tbi")
-                [ sample.toString(), truth_vcf, tbi.exists() ? tbi : [], truth_bed ]
-            }
-        def sdf = params.sdf ? file(params.sdf, checkIfExists: true)
-                : [ file("${fasta.parent}/${fasta.baseName}.sdf") ].find { sdf_dir -> sdf_dir.exists() }
-        if (!sdf) {
-            log.info "No RTG SDF found next to ${fasta}: one will be built."
-        }
-        // Stratifications: TSV of name <tab> BED path (relative to the TSV's folder, or absolute)
-        def stratifications = null
-        if (params.benchmark_stratifications) {
-            def strat_tsv  = file(params.benchmark_stratifications, checkIfExists: true)
-            def strat_beds = strat_tsv.readLines().findAll { line -> line.trim() }.collect { line ->
-                def bed = line.split('\t')[1]
-                file(bed.startsWith('/') ? bed : "${strat_tsv.parent}/${bed}", checkIfExists: true)
-            }
-            stratifications = [ strat_tsv, strat_beds ]
-        }
-
-        BENCHMARK_WORKFLOW(
-            VARIANT_CALLING_WORKFLOW.out.vcf.join(VARIANT_CALLING_WORKFLOW.out.vcf_index, failOnMismatch: true),
-            VARIANT_CALLING_WORKFLOW.out.vcf_clean.join(VARIANT_CALLING_WORKFLOW.out.vcf_clean_index, failOnMismatch: true),
-            ch_truth,
-            target_bed,
-            VARIANT_CALLING_WORKFLOW.out.regions,
-            stratifications,
-            fasta,
-            ALIGNMENT_WORKFLOW.out.fai,
-            sdf
-        )
-        ch_multiqc_files = ch_multiqc_files.mix(
-            BENCHMARK_WORKFLOW.out.summary,
-            BENCHMARK_WORKFLOW.out.stratified,
-            BENCHMARK_WORKFLOW.out.happy.map { _meta, csv -> csv }
-        )
     }
 
     //
