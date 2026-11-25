@@ -12,6 +12,7 @@ workflow ANNOTATION_WORKFLOW {
     take:
     ch_vcf            // channel: [ val(meta), path(vcf.gz) ] clean VCF (PASS, normalised)
     ch_fasta          // channel: [ val(meta), path(fasta) ], value channel (for HGVS)
+    ch_fai            // channel: [ val(meta), path(fai) ], value channel
     vep_cache         // path: VEP cache directory (holding <species>[_merged]/<version>_<assembly>/)
     vep_genome        // val: assembly, e.g. GRCh38
     vep_species       // val: species, e.g. homo_sapiens
@@ -30,7 +31,10 @@ workflow ANNOTATION_WORKFLOW {
         vep_cache_version,
         channel.value([ [ id: 'vep_cache' ], vep_cache ]),
         ch_fasta,
-        []      // no extra files (plugins/custom annotations not used yet)
+        // Extra files are only staged into the task folder. The .fai goes there so VEP finds it
+        // next to the FASTA instead of building its own per sample. Plugin/custom annotation
+        // data would be added to this list too.
+        ch_fai.map { _meta, fai -> [ fai ] }
     )
 
     emit:

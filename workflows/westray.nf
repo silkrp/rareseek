@@ -158,6 +158,7 @@ workflow WESTRAY {
         ANNOTATION_WORKFLOW(
             VARIANT_CALLING_WORKFLOW.out.vcf_clean,
             ALIGNMENT_WORKFLOW.out.fasta,
+            ALIGNMENT_WORKFLOW.out.fai,
             file(params.vep_cache, checkIfExists: true),
             params.vep_genome,
             params.vep_species,
