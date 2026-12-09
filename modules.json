@@ -72,6 +72,47 @@
                         "git_sha": "18eb358065b06f2d3419e37383b002fe7db3da02",
                         "installed_by": ["modules"]
                     },
+                    "gatk4/annotateintervals": {
+                        "branch": "master",
+                        "git_sha": "3ecf9eb9ab27caca69736d3d411a60d53c3383e1",
+                        "installed_by": ["modules"]
+                    },
+                    "gatk4/collectreadcounts": {
+                        "branch": "master",
+                        "git_sha": "3ecf9eb9ab27caca69736d3d411a60d53c3383e1",
+                        "installed_by": ["modules"]
+                    },
+                    "gatk4/determinegermlinecontigploidy": {
+                        "branch": "master",
+                        "git_sha": "3ecf9eb9ab27caca69736d3d411a60d53c3383e1",
+                        "installed_by": ["modules"]
+                    },
+                    "gatk4/filterintervals": {
+                        "branch": "master",
+                        "git_sha": "3ecf9eb9ab27caca69736d3d411a60d53c3383e1",
+                        "installed_by": ["modules"]
+                    },
+                    "gatk4/germlinecnvcaller": {
+                        "branch": "master",
+                        "git_sha": "3ecf9eb9ab27caca69736d3d411a60d53c3383e1",
+                        "installed_by": ["modules"],
+                        "patch": "modules/nf-core/gatk4/germlinecnvcaller/gatk4-germlinecnvcaller.diff"
+                    },
+                    "gatk4/intervallisttools": {
+                        "branch": "master",
+                        "git_sha": "3ecf9eb9ab27caca69736d3d411a60d53c3383e1",
+                        "installed_by": ["modules"]
+                    },
+                    "gatk4/postprocessgermlinecnvcalls": {
+                        "branch": "master",
+                        "git_sha": "3ecf9eb9ab27caca69736d3d411a60d53c3383e1",
+                        "installed_by": ["modules"]
+                    },
+                    "gatk4/preprocessintervals": {
+                        "branch": "master",
+                        "git_sha": "3ecf9eb9ab27caca69736d3d411a60d53c3383e1",
+                        "installed_by": ["modules"]
+                    },
                     "mosdepth": {
                         "branch": "master",
                         "git_sha": "7b3452a23773f687ededb4befd037920e5a51341",

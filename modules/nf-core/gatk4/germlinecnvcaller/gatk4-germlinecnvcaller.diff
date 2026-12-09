@@ -1,0 +1,36 @@
+Changes in component 'nf-core/gatk4/germlinecnvcaller'
+'modules/nf-core/gatk4/germlinecnvcaller/environment.yml' is unchanged
+Changes in 'gatk4/germlinecnvcaller/main.nf':
+--- modules/nf-core/gatk4/germlinecnvcaller/main.nf
++++ modules/nf-core/gatk4/germlinecnvcaller/main.nf
+@@ -12,6 +12,7 @@
+ 
+     input:
+     tuple val(meta), path(tsv), path(intervals), path(ploidy), path(model)
++    tuple val(meta2), path(annotated_intervals)
+ 
+     output:
+     tuple val(meta), path("*-cnv-model/*-calls"), emit: cohortcalls, optional: true
+@@ -28,6 +29,7 @@
+     def intervals_command = intervals ? "--intervals ${intervals}" : ""
+     def ploidy_command = ploidy ? "--contig-ploidy-calls ${ploidy}" : ""
+     def model_command = model ? "--model ${model}" : ""
++    def annotated_command = annotated_intervals ? "--annotated-intervals ${annotated_intervals}" : ""
+     def input_list = tsv.collect { tsv_ -> "--input ${tsv_}" }.join(' ')
+     def output_command = model ? "--output ${prefix}-cnv-calls" : "--output ${prefix}-cnv-model"
+ 
+@@ -54,6 +56,7 @@
+         --output-prefix ${prefix} \\
+         ${args} \\
+         ${intervals_command} \\
++        ${annotated_command} \\
+         ${model_command}
+     """
+ 
+
+'modules/nf-core/gatk4/germlinecnvcaller/meta.yml' is unchanged
+'modules/nf-core/gatk4/germlinecnvcaller/.conda-lock/linux_amd64-bd-600cef9dfbee0739_1.txt' is unchanged
+'modules/nf-core/gatk4/germlinecnvcaller/tests/nextflow.config' is unchanged
+'modules/nf-core/gatk4/germlinecnvcaller/tests/main.nf.test' is unchanged
+'modules/nf-core/gatk4/germlinecnvcaller/tests/main.nf.test.snap' is unchanged
+************************************************************

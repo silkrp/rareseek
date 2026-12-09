@@ -9,6 +9,7 @@ include { ALIGNMENT_WORKFLOW       } from '../subworkflows/local/alignment_workf
 include { SAMPLE_QC_WORKFLOW       } from '../subworkflows/local/sample_qc_workflow/main'
 include { VARIANT_CALLING_WORKFLOW } from '../subworkflows/local/variant_calling_workflow/main'
 include { ANNOTATION_WORKFLOW      } from '../subworkflows/local/annotation_workflow/main'
+include { CNV_CALLING_WORKFLOW     } from '../subworkflows/local/cnv_calling_workflow/main'
 include { paramsSummaryMap         } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc     } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -149,6 +150,27 @@ workflow WESTRAY {
     )
     if (!params.difficult_regions_bed) {
         log.warn "No --difficult_regions_bed given: the clean VCF won't flag calls in difficult regions."
+    }
+
+    //
+    // SUBWORKFLOW: Germline CNV calling with GATK gCNV: builds a model from this run
+    // (--cnv_build_model) or calls against a saved one (--cnv_model); skipped otherwise
+    //
+    if (params.cnv_build_model && params.cnv_model) {
+        error("Give either --cnv_build_model (build a CNV model from this run) or --cnv_model (use a saved one), not both.")
+    }
+    if (params.cnv_build_model || params.cnv_model) {
+        CNV_CALLING_WORKFLOW(
+            ALIGNMENT_WORKFLOW.out.bam_bai,
+            ALIGNMENT_WORKFLOW.out.fasta,
+            ALIGNMENT_WORKFLOW.out.fai,
+            ALIGNMENT_WORKFLOW.out.dict,
+            target_bed,
+            params.cnv_model ? file(params.cnv_model, checkIfExists: true) : null,
+            file(params.cnv_contig_ploidy_priors, checkIfExists: true)
+        )
+    } else {
+        log.warn "Neither --cnv_build_model nor --cnv_model given: skipping CNV calling."
     }
 
     //
