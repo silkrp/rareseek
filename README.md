@@ -14,60 +14,146 @@
 
 ## Introduction
 
-**silkrp/rareseek** is a bioinformatics pipeline that ...
+**silkrp/rareseek** is a bioinformatics pipeline for rare disease exome sequencing. It takes Illumina exome reads (FASTQ) and produces duplicate-marked BAMs, sample QC, small variant calls (SNVs and indels), copy number variant calls, variant annotation and gene panel coverage reports, all summarised in a single MultiQC report.
 
-<!-- TODO nf-core:
-   Complete this sentence with a 2-3 sentence summary of what types of data the pipeline ingests, a brief overview of the
-   major pipeline sections and the types of output it produces. You're giving an overview to someone new
-   to nf-core here, in 15-20 seconds. For an example, see https://github.com/nf-core/rnaseq/blob/master/README.md#introduction
--->
+> [!WARNING]
+> rareseek is under active development and has not had a release yet. It currently assumes the GRCh38 reference with `chr`-prefixed contig names.
 
-<!-- TODO nf-core: Include a figure that guides the user through the major workflow steps. Many nf-core
-     workflows use the "tube map" design for that. See https://nf-co.re/docs/community/brand/workflow-schematics#examples for examples.   -->
-<!-- TODO nf-core: Fill in short bullet-pointed list of the default steps in the pipeline -->1. Read QC ([`FastQC`](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/))2. Present QC for raw reads ([`MultiQC`](http://multiqc.info/))
+```mermaid
+flowchart TD
+    A[FASTQ + samplesheet] --> B[FastQC]
+    A --> C[fastp<br/>trim adapters]
+    C --> D[BWA-MEM3<br/>align]
+    D --> E[sambamba<br/>mark duplicates]
+    E --> F[Alignment QC<br/>samtools, Picard HsMetrics]
+    E --> G[Sample QC<br/>sex check, somalier, VerifyBamID2]
+    E --> H[DeepVariant<br/>SNVs + indels]
+    H --> I[bcftools<br/>normalise, filter, flag difficult regions]
+    I --> J[VEP<br/>annotation]
+    E --> K[mosdepth<br/>gene panel coverage report]
+    E --> L[GATK gCNV<br/>CNV calling]
+    B & F & G & I & J & K --> M[MultiQC]
+```
+
+### Pipeline steps
+
+1. Read QC ([`FastQC`](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/))
+2. Adapter and quality trimming ([`fastp`](https://github.com/OpenGene/fastp))
+3. Alignment to the reference genome ([`BWA-MEM3`](https://github.com/fg-labs/bwa-mem3))
+4. Duplicate marking ([`sambamba`](https://lomereiter.github.io/sambamba/))
+5. Alignment and capture QC ([`samtools`](https://www.htslib.org/), [`Picard CollectHsMetrics`](https://broadinstitute.github.io/picard/))
+6. Sample QC:
+   - Sex check against the declared sex ([`ngs-bits SampleGender`](https://github.com/imgag/ngs-bits))
+   - Sample identity and relatedness ([`somalier`](https://github.com/brentp/somalier))
+   - Contamination ([`VerifyBamID2`](https://github.com/Griffan/VerifyBamID))
+7. Small variant calling with the exome model, calling chrX and chrY as haploid in samples declared male ([`DeepVariant`](https://github.com/google/deepvariant))
+8. A clean VCF: multi-allelic sites split, indels left-aligned, PASS calls only, with calls in difficult regions flagged ([`bcftools`](https://samtools.github.io/bcftools/))
+9. Variant annotation: consequences, HGVS, MANE transcripts, ClinVar and gnomAD frequencies ([`Ensembl VEP`](https://www.ensembl.org/info/docs/tools/vep/index.html))
+10. Gene panel coverage: per-gene and per-exon coverage and lists of poorly covered regions, for one or more gene panels per sample ([`mosdepth`](https://github.com/brentp/mosdepth))
+11. Copy number variant calling against a panel of normals ([`GATK gCNV`](https://gatk.broadinstitute.org/))
+12. QC report ([`MultiQC`](http://multiqc.info/))
+
+Steps 6 (somalier and VerifyBamID2), 8 (difficult-region flags), 9, 10 and 11 run only when their reference files are given; see [Optional steps](#optional-steps).
+
+### How rareseek compares with nf-core/raredisease
+
+[nf-core/raredisease](https://nf-co.re/raredisease) is a comprehensive rare disease pipeline for genomes and exomes. rareseek is smaller and exome-focused. It aims to give a diagnostic laboratory what it needs to report an exome: calls from one well-benchmarked caller (DeepVariant), CNVs called against a panel of normals from the same capture kit, and coverage reports for the gene panels each sample was analysed with.
 
 ## Usage
 
 > [!NOTE]
-> If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/get_started/environment_setup/overview) on how to set-up Nextflow. Make sure to [test your setup](https://nf-co.re/docs/get_started/run-your-first-pipeline) with `-profile test` before running the workflow on actual data.
-
-<!-- TODO nf-core: Describe the minimum required steps to execute the pipeline, e.g. how to prepare samplesheets.
-     Explain what rows and columns represent. For instance (please edit as appropriate):
+> If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/get_started/environment_setup/overview) on how to set-up Nextflow.
 
 First, prepare a samplesheet with your input data that looks as follows:
 
 `samplesheet.csv`:
 
 ```csv
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
+sample,fastq_1,fastq_2,sex,panels
+PATIENT_1,PATIENT_1_S1_L001_R1_001.fastq.gz,PATIENT_1_S1_L001_R2_001.fastq.gz,female,epilepsy.txt
+PATIENT_2,PATIENT_2_S2_L001_R1_001.fastq.gz,PATIENT_2_S2_L001_R2_001.fastq.gz,male,cardiac.txt;cardiomyopathy.txt
+PATIENT_3,PATIENT_3_S3_L001_R1_001.fastq.gz,PATIENT_3_S3_L001_R2_001.fastq.gz,unknown,
 ```
 
-Each row represents a fastq file (single-end) or a pair of fastq files (paired end).
-
--->
+| Column    | Description                                                                                                                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sample`  | Sample name, unique within the samplesheet (one row per sample).                                                                                                                                                             |
+| `fastq_1` | Read 1 FASTQ (gzipped).                                                                                                                                                                                                      |
+| `fastq_2` | Read 2 FASTQ (gzipped).                                                                                                                                                                                                      |
+| `sex`     | Optional: `male`, `female` or `unknown` (empty means unknown). Used for haploid chrX/chrY calling in males, and checked against the sex inferred from the data.                                                              |
+| `panels`  | Optional: one or more gene-list files for the coverage report, separated by `;`. The first is the main panel; any others are sub-panels. Left empty, every gene is reported. See [Gene panel coverage](#gene-panel-coverage). |
 
 Now, you can run the pipeline using:
-
-<!-- TODO nf-core: update the following command to include all required parameters for a minimal example -->
 
 ```bash
 nextflow run silkrp/rareseek \
    -profile <docker/singularity/.../institute> \
    --input samplesheet.csv \
+   --fasta GRCh38_no_alt_analysis_set.fna \
+   --target_bed capture_targets.bed \
    --outdir <OUTDIR>
 ```
+
+The BWA-MEM3 index, `.fai` and `.dict` are used if they are found next to the FASTA; otherwise they are built once and saved to `<OUTDIR>/reference/`.
 
 > [!WARNING]
 > Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/running/run-pipelines#using-parameter-files).
 
+### Optional steps
+
+Each of these steps runs when its files are given, and is skipped with a warning otherwise.
+
+| Step                                   | Parameter(s)                                     | Resource                                                                                                                                                                                                               |
+| -------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capture QC with the kit's bait regions | `--bait_bed`                                     | The capture kit's probe BED (the target BED is used otherwise)                                                                                                                                                         |
+| Identity and relatedness (somalier)    | `--somalier_sites`, optionally `--somalier_ped`  | [somalier sites VCF](https://github.com/brentp/somalier/releases)                                                                                                                                                      |
+| Contamination (VerifyBamID2)           | `--verifybamid_svd_prefix`                       | [VerifyBamID2 SVD resource](https://github.com/Griffan/VerifyBamID/tree/master/resource)                                                                                                                               |
+| Difficult-region flags                 | `--difficult_regions_bed`                        | A bgzipped, tabix-indexed BED whose 4th column labels each region (e.g. from the [GIAB stratifications](https://github.com/genome-in-a-bottle/genome-stratifications))                                                  |
+| Variant annotation (VEP)               | `--vep_cache`                                    | The [merged Ensembl/RefSeq VEP cache](https://www.ensembl.org/info/docs/tools/vep/script/vep_cache.html), version 115                                                                                                  |
+| Gene panel coverage                    | `--exon_bed`                                     | A coding-exon BED built with `bin/prepare_mane_exons.py` (below)                                                                                                                                                       |
+| CNV calling                            | `--cnv_build_model` (cohort) or `--cnv_model` (case) | See [CNV calling](#cnv-calling)                                                                                                                                                                                    |
+
+### Gene panel coverage
+
+The coverage report measures how well every coding exon is covered in each sample, then reports on the genes in that sample's panels. Build the exon BED once from a [MANE](https://www.ncbi.nlm.nih.gov/refseq/MANE/) release:
+
+```bash
+wget https://ftp.ncbi.nlm.nih.gov/refseq/MANE/MANE_human/release_1.5/MANE.GRCh38.v1.5.ensembl_genomic.gtf.gz
+wget https://ftp.ncbi.nlm.nih.gov/refseq/MANE/MANE_human/release_1.5/MANE.GRCh38.v1.5.summary.txt.gz
+bin/prepare_mane_exons.py \
+    --gtf MANE.GRCh38.v1.5.ensembl_genomic.gtf.gz \
+    --summary MANE.GRCh38.v1.5.summary.txt.gz \
+    --fai GRCh38_no_alt_analysis_set.fna.fai \
+    --output mane_v1.5_coding_exons.bed
+```
+
+A panel file lists one gene per line, as an HGNC ID (e.g. `HGNC:1884`) or a gene symbol, with optional `# name:` and `# version:` header lines:
+
+```text
+# name: Cystic fibrosis
+# version: 2.1
+HGNC:1884
+SCNN1A
+```
+
+For each sample this gives per-transcript and per-exon coverage tables, a list of regions below `--coverage_report_threshold` (default 20x) for each panel, and a summary in the MultiQC report. Genes not found in the exon BED, and sub-panel genes that aren't in the main panel, are flagged. Reads with mapping quality below `--coverage_min_mapq` (default 20) aren't counted, so genes with close copies elsewhere in the genome (e.g. _PMS2_, _SMN1_) show as poorly covered.
+
+### CNV calling
+
+CNVs are called with GATK gCNV, which compares each sample with a model (panel of normals) built from samples sequenced with the same capture kit. It runs in one of two modes:
+
+- **Cohort mode** (`--cnv_build_model`): builds a model from the run's samples and calls CNVs in them. Use a large batch (dozens of samples, both sexes) from one capture kit. The model is saved to `<OUTDIR>/cnv/model/`.
+- **Case mode** (`--cnv_model <OUTDIR>/cnv/model`): calls CNVs in a routine run against a saved model.
+
+CNV calls are not yet filtered or annotated.
+
+## Pipeline output
+
+Results are written to `--outdir`, one folder per tool: duplicate-marked BAMs in `alignment/`, the raw and clean VCFs in `deepvariant/`, annotated VCFs in `vep/`, coverage reports in `coverage/`, CNV calls in `cnv/` and the QC report in `multiqc/`.
+
 ## Credits
 
 silkrp/rareseek was originally written by Ryan Silk.
-
-We thank the following people for their extensive assistance in the development of this pipeline:
-
-<!-- TODO nf-core: If applicable, make list of people who have also contributed -->
 
 ## Contributions and Support
 
@@ -77,8 +163,6 @@ If you would like to contribute to this pipeline, please see the [contributing g
 
 <!-- TODO nf-core: Add citation for pipeline after first release. Uncomment lines below and update Zenodo doi and badge at the top of this file. -->
 <!-- If you use silkrp/rareseek for your analysis, please cite it using the following doi: [10.5281/zenodo.XXXXXX](https://doi.org/10.5281/zenodo.XXXXXX) -->
-
-<!-- TODO nf-core: Add bibliography of tools and data used in your pipeline -->
 
 An extensive list of references for the tools used by the pipeline can be found in the [`CITATIONS.md`](CITATIONS.md) file.
 
