@@ -116,7 +116,6 @@ workflow RARESEEK {
 
     SAMPLE_QC_WORKFLOW(
         ALIGNMENT_WORKFLOW.out.bam_bai,
-        ALIGNMENT_WORKFLOW.out.mosdepth_summary,
         ALIGNMENT_WORKFLOW.out.fasta,
         ALIGNMENT_WORKFLOW.out.fai,
         somalier_sites,

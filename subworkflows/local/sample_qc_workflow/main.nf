@@ -1,11 +1,12 @@
 //
 // Subworkflow for per-sample QC on the duplicate-marked BAMs:
-//  - sex check: sex inferred from chrX/chrY coverage, compared with the declared sex
+//  - sex check: sex inferred by ngs-bits SampleGender (three methods), compared with the declared sex
 //  - somalier: sample identity, relatedness and sex checks across the batch
 //  - VerifyBamID2: cross-sample contamination
 // somalier and VerifyBamID2 run only if their resource files are supplied.
 //
 
+include { NGSBITS_SAMPLEGENDER     } from '../../../modules/nf-core/ngsbits/samplegender/main'
 include { SOMALIER_EXTRACT         } from '../../../modules/nf-core/somalier/extract/main'
 include { SOMALIER_RELATE          } from '../../../modules/nf-core/somalier/relate/main'
 include { VERIFYBAMID_VERIFYBAMID2 } from '../../../modules/nf-core/verifybamid/verifybamid2/main'
@@ -14,7 +15,6 @@ workflow SAMPLE_QC_WORKFLOW {
 
     take:
     ch_bam_bai          // channel: [ val(meta), path(bam), path(bai) ] duplicate-marked, indexed BAMs
-    ch_mosdepth_summary // channel: [ val(meta), path(mosdepth.summary.txt) ] per-contig coverage over the targets
     ch_fasta            // channel: [ val(meta), path(fasta) ], value channel
     ch_fai              // channel: [ val(meta), path(fai) ], value channel
     somalier_sites      // path: somalier sites VCF for the reference build, or null to skip somalier
@@ -31,24 +31,57 @@ workflow SAMPLE_QC_WORKFLOW {
     def ch_verifybamid      = channel.empty()
 
     //
-    // Sex check: infer each sample's sex from mosdepth's chrX/chrY coverage relative to the
-    // autosomes and compare it with the sex declared in the samplesheet (which is what
-    // DeepVariant's haploid calling uses). Mismatches are reported, never "corrected".
+    // MODULE: Sex check with ngs-bits SampleGender, three independent methods per sample:
+    //   xy:   ratio of chrY to chrX reads (amount of Y)
+    //   hetx: fraction of heterozygous known SNPs on chrX (number of X chromosomes)
+    //   sry:  mean coverage of SRY (in the capture targets)
+    // Each BAM is paired with each method; the method travels in meta.sex_method (used for the
+    // output names in conf/modules.config) and in the method input. Default thresholds (tool's).
     //
-    def ch_sex_check = ch_mosdepth_summary
-        .map { meta, summary ->
-            def inferred = inferSex(summary.text)
+    def ch_samplegender_in = ch_bam_bai
+        .combine(channel.of('xy', 'hetx', 'sry'))
+        .multiMap { meta, bam, bai, method ->
+            bam:    [ meta + [ sex_method: method ], bam, bai ]
+            method: method
+        }
+
+    NGSBITS_SAMPLEGENDER(
+        ch_samplegender_in.bam,
+        ch_fasta,
+        ch_fai,
+        ch_samplegender_in.method
+    )
+
+    //
+    // Combine the three calls per sample and compare with the sex declared in the samplesheet
+    // (which is what DeepVariant's haploid calling uses). Mismatches are reported, never
+    // "corrected". Disagreeing methods (e.g. Y present but heterozygous X, as in XXY) -> CHECK.
+    //
+    def ch_sex_check = NGSBITS_SAMPLEGENDER.out.tsv
+        .map { meta, tsv -> [ meta.id, meta.subMap(meta.keySet() - 'sex_method'), meta.sex_method, parseSampleGender(tsv.text) ] }
+        .groupTuple(size: 3)
+        .map { _id, metas, methods, results ->
+            def meta     = metas[0]
+            def by       = [ methods, results ].transpose().collectEntries { method, result -> [ method, result ] }
+            def calls    = by.values()*.gender.findAll { gender -> gender in [ 'male', 'female' ] }.unique()
+            def inferred = calls.size() == 1 ? calls[0] : calls ? 'discordant' : 'unknown'
             def declared = meta.sex ?: 'unknown'
-            def status   = declared == 'unknown'          ? 'NOT DECLARED'
-                         : inferred.sex == 'ambiguous'    ? 'CHECK'
-                         : inferred.sex == declared       ? 'OK'
+            def status   = declared == 'unknown'                      ? 'NOT DECLARED'
+                         : inferred in [ 'discordant', 'unknown' ]    ? 'CHECK'
+                         : inferred == declared                       ? 'OK'
                          : 'MISMATCH'
+            def summary  = [ 'xy', 'hetx', 'sry' ].collect { method -> "${method} ${by[method].gender} (${by[method].value})" }.join(', ')
             if (status == 'MISMATCH' || status == 'CHECK') {
-                log.warn "Sex check ${status} for ${meta.id}: declared ${declared}, inferred ${inferred.sex} " +
-                    "(chrX/autosome ${inferred.x_ratio}, chrY/autosome ${inferred.y_ratio}). " +
+                log.warn "Sex check ${status} for ${meta.id}: declared ${declared}, inferred ${inferred} (${summary}). " +
                     "Check for a sample swap or sex chromosome aneuploidy."
             }
-            [ meta.id, declared, inferred.sex, inferred.x_ratio, inferred.y_ratio, status ].join('\t')
+            [
+                meta.id, declared, inferred,
+                by.xy.gender,   by.xy.value,
+                by.hetx.gender, by.hetx.value,
+                by.sry.gender,  by.sry.value,
+                status
+            ].join('\t')
         }
         .collectFile(
             name:     'sex_check_mqc.tsv',
@@ -123,36 +156,19 @@ workflow SAMPLE_QC_WORKFLOW {
 }
 
 //
-// Infer sex from a mosdepth summary (columns: chrom, length, bases, mean, min, max), using the
-// "<contig>_region" rows, i.e. coverage over the target regions only:
-//   male:      chrX/autosome < 0.75 and chrY/autosome >= 0.25 (one X, Y present)
-//   female:    chrX/autosome >= 0.85 and chrY/autosome < 0.10 (two X, no Y)
-//   ambiguous: anything else, e.g. XXY or X0, contamination, or too little coverage
+// Parse a SampleGender TSV (a "#file" header line, then one line per BAM) into the call and the
+// method's metric: xy -> ratio_chry_chrx, hetx -> het_fraction, sry -> coverage_sry. Calls other
+// than male/female (e.g. between the thresholds) count as unknown.
 //
-def inferSex(String summary) {
-    def autosomes = (1..22).collectMany { n -> [ "chr${n}_region".toString(), "${n}_region".toString() ] } as Set
-    def auto_len   = 0L
-    def auto_bases = 0L
-    def mean = [:]
-    summary.readLines().drop(1).each { line ->
-        def f = line.split('\t')
-        if (f.size() < 4) { return }
-        if (f[0] in autosomes) {
-            auto_len   += f[1] as long
-            auto_bases += f[2] as long
-        }
-        mean[f[0]] = f[3] as double
+def parseSampleGender(String text) {
+    def lines = text.readLines().findAll { line -> line.trim() }
+    if (lines.size() < 2) {
+        return [ gender: 'unknown', value: 'NA' ]
     }
-    def auto_mean = auto_len ? auto_bases / auto_len : 0
-    if (!auto_mean) {
-        return [ sex: 'ambiguous', x_ratio: 'NA', y_ratio: 'NA' ]
-    }
-    def x = (mean['chrX_region'] ?: mean['X_region'] ?: 0) / auto_mean
-    def y = (mean['chrY_region'] ?: mean['Y_region'] ?: 0) / auto_mean
-    def sex = (x < 0.75 && y >= 0.25) ? 'male'
-            : (x >= 0.85 && y < 0.10) ? 'female'
-            : 'ambiguous'
-    return [ sex: sex, x_ratio: String.format('%.3f', x), y_ratio: String.format('%.3f', y) ]
+    def row    = [ lines[0].replaceFirst(/^#/, '').split('\t') as List, lines[1].split('\t') as List ].transpose().collectEntries { key, value -> [ key, value ] }
+    def gender = row.gender in [ 'male', 'female' ] ? row.gender : 'unknown'
+    def value  = row.ratio_chry_chrx ?: row.het_fraction ?: row.coverage_sry ?: 'NA'
+    return [ gender: gender, value: value ]
 }
 
 // MultiQC custom content header for the sex check table
@@ -160,10 +176,11 @@ def sexCheckHeader() {
     return [
         "# id: 'sex_check'",
         "# section_name: 'Sex check'",
-        "# description: 'Declared sex (samplesheet) compared with sex inferred from chrX/chrY coverage over the targets. " +
-            "Male: chrX/autosome < 0.75 and chrY/autosome >= 0.25; female: chrX/autosome >= 0.85 and chrY/autosome < 0.10. " +
-            "Haploid chrX/chrY calling uses the declared sex.'",
+        "# description: 'Declared sex (samplesheet) compared with sex inferred by ngs-bits SampleGender. " +
+            "xy: chrY/chrX read ratio (female <= 0.06, male >= 0.09); hetx: heterozygous fraction of known chrX SNPs " +
+            "(male <= 0.05, female >= 0.25); sry: SRY mean coverage (male >= 20). Inferred sex is the call the methods agree on; " +
+            "methods that disagree (e.g. XXY) or make no call give CHECK. Haploid chrX/chrY calling uses the declared sex.'",
         "# plot_type: 'table'",
-        "Sample\tDeclared sex\tInferred sex\tchrX/autosome\tchrY/autosome\tStatus"
+        "Sample\tDeclared sex\tInferred sex\txy call\tchrY/chrX reads\thetx call\tchrX het fraction\tsry call\tSRY coverage\tStatus"
     ].join('\n')
 }
