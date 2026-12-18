@@ -1,4 +1,4 @@
-# labgenetics-qeuh/westray: Output
+# silkrp/rareseek: Output
 
 ## Introduction
 

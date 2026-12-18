@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea for the labgenetics-qeuh/westray pipeline
+description: Suggest an idea for the silkrp/rareseek pipeline
 labels: enhancement
 body:
   - type: textarea

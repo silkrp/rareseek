@@ -5,9 +5,9 @@ nf_core_version: 4.2.1
 lint:
   files_unchanged:
     - CODE_OF_CONDUCT.md
-    - assets/nf-core-westray_logo_light.png
-    - docs/images/nf-core-westray_logo_light.png
-    - docs/images/nf-core-westray_logo_dark.png
+    - assets/nf-core-rareseek_logo_light.png
+    - docs/images/nf-core-rareseek_logo_light.png
+    - docs/images/nf-core-rareseek_logo_dark.png
     - .github/ISSUE_TEMPLATE/bug_report.yml
     - .github/PULL_REQUEST_TEMPLATE.md
     - assets/email_template.txt
@@ -19,16 +19,16 @@ lint:
     - report_comment
   files_exist:
     - CODE_OF_CONDUCT.md
-    - assets/nf-core-westray_logo_light.png
-    - docs/images/nf-core-westray_logo_light.png
-    - docs/images/nf-core-westray_logo_dark.png
+    - assets/nf-core-rareseek_logo_light.png
+    - docs/images/nf-core-rareseek_logo_light.png
+    - docs/images/nf-core-rareseek_logo_dark.png
     - .github/ISSUE_TEMPLATE/config.yml
     - .github/workflows/awstest.yml
     - .github/workflows/awsfulltest.yml
 
 template:
-  org: labgenetics-qeuh
-  name: westray
+  org: silkrp
+  name: rareseek
   description: Germline variant calling for whole exome sequencing
   author: Ryan Silk
   version: 1.0.0dev

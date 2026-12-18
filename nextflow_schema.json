@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/labgenetics-qeuh/westray/master/nextflow_schema.json",
-    "title": "labgenetics-qeuh/westray pipeline parameters",
+    "$id": "https://raw.githubusercontent.com/silkrp/rareseek/master/nextflow_schema.json",
+    "title": "silkrp/rareseek pipeline parameters",
     "description": "Germline variant calling for whole exome sequencing",
     "type": "object",
     "$defs": {

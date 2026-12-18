@@ -1,9 +1,9 @@
 #!/usr/bin/env nextflow
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    labgenetics-qeuh/westray
+    silkrp/rareseek
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    Github : https://github.com/labgenetics-qeuh/westray
+    Github : https://github.com/silkrp/rareseek
 ----------------------------------------------------------------------------------------
 */
 
@@ -13,10 +13,10 @@
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
-include { WESTRAY  } from './workflows/westray'
-include { PIPELINE_INITIALISATION } from './subworkflows/local/utils_nfcore_westray_pipeline'
-include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_westray_pipeline'
-include { getGenomeAttribute      } from './subworkflows/local/utils_nfcore_westray_pipeline'
+include { RARESEEK  } from './workflows/rareseek'
+include { PIPELINE_INITIALISATION } from './subworkflows/local/utils_nfcore_rareseek_pipeline'
+include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_rareseek_pipeline'
+include { getGenomeAttribute      } from './subworkflows/local/utils_nfcore_rareseek_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -38,7 +38,7 @@ params.fasta = getGenomeAttribute('fasta')
 //
 // WORKFLOW: Run main analysis pipeline depending on type of input
 //
-workflow LABGENETICSQEUH_WESTRAY {
+workflow SILKRP_RARESEEK {
 
     take:
     samplesheet // channel: samplesheet read in from --input
@@ -48,7 +48,7 @@ workflow LABGENETICSQEUH_WESTRAY {
     //
     // WORKFLOW: Run pipeline
     //
-    WESTRAY (
+    RARESEEK (
         samplesheet,
         params.multiqc_config,
         params.multiqc_logo,
@@ -56,7 +56,7 @@ workflow LABGENETICSQEUH_WESTRAY {
         params.outdir,
     )
     emit:
-    multiqc_report = WESTRAY.out.multiqc_report // channel: /path/to/multiqc_report.html
+    multiqc_report = RARESEEK.out.multiqc_report // channel: /path/to/multiqc_report.html
 }
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -85,7 +85,7 @@ workflow {
     //
     // WORKFLOW: Run main workflow
     //
-    LABGENETICSQEUH_WESTRAY (
+    SILKRP_RARESEEK (
         PIPELINE_INITIALISATION.out.samplesheet
     )
     //
@@ -97,7 +97,7 @@ workflow {
         params.plaintext_email,
         params.outdir,
         params.monochrome_logs,
-        LABGENETICSQEUH_WESTRAY.out.multiqc_report
+        SILKRP_RARESEEK.out.multiqc_report
     )
 }
 

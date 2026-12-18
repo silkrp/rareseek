@@ -118,7 +118,7 @@ workflow CNV_CALLING_WORKFLOW {
         GATK4_DETERMINEGERMLINECONTIGPLOIDY(
             ch_counts
                 .combine(ch_filtered.map { _meta, intervals -> intervals })
-                .map { _metas, counts, intervals -> [ [ id: 'westray' ], counts, intervals, [] ] },
+                .map { _metas, counts, intervals -> [ [ id: 'rareseek' ], counts, intervals, [] ] },
             [ [:], [] ],    // no ploidy model: build one
             contig_ploidy_priors
         )
@@ -150,7 +150,7 @@ workflow CNV_CALLING_WORKFLOW {
         // MODULE: ploidy of each contig in each sample, using the saved ploidy model
         //
         GATK4_DETERMINEGERMLINECONTIGPLOIDY(
-            ch_counts.map { _metas, counts -> [ [ id: 'westray' ], counts, [], [] ] },
+            ch_counts.map { _metas, counts -> [ [ id: 'rareseek' ], counts, [], [] ] },
             channel.value([ [ id: 'ploidy_model' ], file("${cnv_model}/ploidy-model", type: 'dir', checkIfExists: true) ]),
             []              // priors are in the model
         )

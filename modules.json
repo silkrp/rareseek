@@ -1,6 +1,6 @@
 {
-    "name": "labgenetics-qeuh/westray",
-    "homePage": "https://github.com/labgenetics-qeuh/westray",
+    "name": "silkrp/rareseek",
+    "homePage": "https://github.com/silkrp/rareseek",
     "repos": {
         "https://github.com/nf-core/modules.git": {
             "modules": {

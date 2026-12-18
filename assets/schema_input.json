@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/labgenetics-qeuh/westray/master/assets/schema_input.json",
-    "title": "labgenetics-qeuh/westray pipeline - params.input schema",
+    "$id": "https://raw.githubusercontent.com/silkrp/rareseek/master/assets/schema_input.json",
+    "title": "silkrp/rareseek pipeline - params.input schema",
     "description": "Schema for the file provided with params.input",
     "type": "array",
     "items": {

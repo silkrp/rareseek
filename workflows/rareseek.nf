@@ -13,7 +13,7 @@ include { CNV_CALLING_WORKFLOW     } from '../subworkflows/local/cnv_calling_wor
 include { paramsSummaryMap         } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc     } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
-include { methodsDescriptionText   } from '../subworkflows/local/utils_nfcore_westray_pipeline'
+include { methodsDescriptionText   } from '../subworkflows/local/utils_nfcore_rareseek_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -21,7 +21,7 @@ include { methodsDescriptionText   } from '../subworkflows/local/utils_nfcore_we
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
-workflow WESTRAY {
+workflow RARESEEK {
 
     take:
     ch_samplesheet // channel: samplesheet read in from --input
@@ -215,7 +215,7 @@ workflow WESTRAY {
         .mix(topic_versions_string)
         .collectFile(
             storeDir: "${outdir}/pipeline_info",
-            name:  'westray_software_'  + 'mqc_'  + 'versions.yml',
+            name:  'rareseek_software_'  + 'mqc_'  + 'versions.yml',
             sort: true,
             newLine: true
         )
@@ -235,7 +235,7 @@ workflow WESTRAY {
     MULTIQC(
         ch_multiqc_files.flatten().collect().map { files ->
             [
-                [id: 'westray'],
+                [id: 'rareseek'],
                 files,
                 multiqc_config
                     ? file(multiqc_config, checkIfExists: true)
