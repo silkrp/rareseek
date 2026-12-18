@@ -1,4 +1,4 @@
-# labgenetics-qeuh/westray: Citations
+# silkrp/rareseek: Citations
 
 ## [nf-core](https://pubmed.ncbi.nlm.nih.gov/32055031/)
 

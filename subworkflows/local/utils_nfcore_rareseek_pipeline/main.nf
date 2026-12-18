@@ -1,5 +1,5 @@
 //
-// Subworkflow with functionality specific to the labgenetics-qeuh/westray pipeline
+// Subworkflow with functionality specific to the silkrp/rareseek pipeline
 //
 
 /*

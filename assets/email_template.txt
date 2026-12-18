@@ -1,10 +1,10 @@
 Run Name: $runName
 
 <% if (success){
-    out << "## labgenetics-qeuh/westray execution completed successfully! ##"
+    out << "## silkrp/rareseek execution completed successfully! ##"
 } else {
     out << """####################################################
-## labgenetics-qeuh/westray execution completed unsuccessfully! ##
+## silkrp/rareseek execution completed unsuccessfully! ##
 ####################################################
 The exit status of the task that caused the workflow execution to fail was: $exitStatus.
 The full error message was:
@@ -27,5 +27,5 @@ Pipeline Configuration:
 <% out << summary.collect{ k,v -> " - $k: $v" }.join("\n") %>
 
 --
-labgenetics-qeuh/westray
-https://github.com/labgenetics-qeuh/westray
+silkrp/rareseek
+https://github.com/silkrp/rareseek

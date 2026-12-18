@@ -9,12 +9,12 @@ Content-Type: text/html; charset=utf-8
 $email_html
 
 --nfcoremimeboundary
-Content-Type: image/png;name="labgenetics-qeuh-westray_logo.png"
+Content-Type: image/png;name="silkrp-rareseek_logo.png"
 Content-Transfer-Encoding: base64
 Content-ID: <nfcorepipelinelogo>
-Content-Disposition: inline; filename="labgenetics-qeuh-westray_logo_light.png"
+Content-Disposition: inline; filename="silkrp-rareseek_logo_light.png"
 
-<% out << new File("$projectDir/assets/labgenetics-qeuh-westray_logo_light.png").
+<% out << new File("$projectDir/assets/silkrp-rareseek_logo_light.png").
     bytes.
     encodeBase64().
     toString().
