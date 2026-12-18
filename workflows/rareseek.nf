@@ -10,6 +10,7 @@ include { SAMPLE_QC_WORKFLOW       } from '../subworkflows/local/sample_qc_workf
 include { VARIANT_CALLING_WORKFLOW } from '../subworkflows/local/variant_calling_workflow/main'
 include { ANNOTATION_WORKFLOW      } from '../subworkflows/local/annotation_workflow/main'
 include { CNV_CALLING_WORKFLOW     } from '../subworkflows/local/cnv_calling_workflow/main'
+include { COVERAGE_REPORT_WORKFLOW } from '../subworkflows/local/coverage_report_workflow/main'
 include { paramsSummaryMap         } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc     } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -82,7 +83,7 @@ workflow RARESEEK {
 
     //
     // SUBWORKFLOW: Trim, align, mark duplicates and QC reads
-    // (fastp, BWA-MEM3, sambamba, samtools, mosdepth, Picard CollectHsMetrics)
+    // (fastp, BWA-MEM3, sambamba, samtools, Picard CollectHsMetrics)
     //
     ALIGNMENT_WORKFLOW(
         ch_samplesheet,
@@ -98,7 +99,6 @@ workflow RARESEEK {
         ALIGNMENT_WORKFLOW.out.fastp_json
             .mix(
                 ALIGNMENT_WORKFLOW.out.flagstat, ALIGNMENT_WORKFLOW.out.stats,
-                ALIGNMENT_WORKFLOW.out.mosdepth_global, ALIGNMENT_WORKFLOW.out.mosdepth_summary, ALIGNMENT_WORKFLOW.out.mosdepth_region,
                 ALIGNMENT_WORKFLOW.out.hsmetrics
             )
             .map { _meta, report -> report }
@@ -130,6 +130,29 @@ workflow RARESEEK {
             .map { _meta, report -> report },
         SAMPLE_QC_WORKFLOW.out.sex_check
     )
+
+    //
+    // SUBWORKFLOW: Gene/exon coverage report for each sample's panels (or all genes), from a
+    // mosdepth run over the exon BED; skipped if --exon_bed isn't given
+    //
+    if (params.exon_bed) {
+        def coverage_thresholds = params.coverage_thresholds.toString().tokenize(',')*.trim()*.toInteger()
+        if (!(params.coverage_report_threshold in coverage_thresholds)) {
+            error("--coverage_report_threshold (${params.coverage_report_threshold}) must be one of --coverage_thresholds (${params.coverage_thresholds}).")
+        }
+        COVERAGE_REPORT_WORKFLOW(
+            ALIGNMENT_WORKFLOW.out.bam_bai,
+            ALIGNMENT_WORKFLOW.out.fasta,
+            ALIGNMENT_WORKFLOW.out.fai,
+            file(params.exon_bed, checkIfExists: true),
+            target_bed,
+            params.coverage_exon_padding,
+            params.coverage_report_threshold
+        )
+        ch_multiqc_files = ch_multiqc_files.mix(COVERAGE_REPORT_WORKFLOW.out.summary)
+    } else {
+        log.warn "No --exon_bed given: skipping the gene/exon coverage report."
+    }
 
     //
     // SUBWORKFLOW: Germline variant calling with DeepVariant (WES model) over the padded targets

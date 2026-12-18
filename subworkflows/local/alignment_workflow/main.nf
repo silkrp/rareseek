@@ -11,7 +11,6 @@ include { PICARD_CREATESEQUENCEDICTIONARY } from '../../../modules/nf-core/picar
 include { SAMBAMBA_MARKDUP                } from '../../../modules/nf-core/sambamba/markdup/main'
 include { SAMTOOLS_FLAGSTAT               } from '../../../modules/nf-core/samtools/flagstat/main'
 include { SAMTOOLS_STATS                  } from '../../../modules/nf-core/samtools/stats/main'
-include { MOSDEPTH                        } from '../../../modules/nf-core/mosdepth/main'
 include { PICARD_COLLECTHSMETRICS         } from '../../../modules/nf-core/picard/collecthsmetrics/main'
 
 workflow ALIGNMENT_WORKFLOW {
@@ -102,16 +101,6 @@ workflow ALIGNMENT_WORKFLOW {
     )
 
     //
-    // MODULE: Coverage, overall and across the target regions.
-    // Depth thresholds and --no-per-base are set in conf/modules.config.
-    //
-    MOSDEPTH(
-        ch_bam_bai.map { meta, bam, bai -> [ meta, bam, bai, target_bed ] },
-        ch_fasta,   // only needed for CRAM input
-        []          // no quantized coverage bins
-    )
-
-    //
     // MODULE: Capture QC: on-target rate, fold-80 penalty, % of target bases at each depth.
     // The module converts the BEDs to Picard interval lists itself, using the sequence dictionary.
     //
@@ -132,9 +121,6 @@ workflow ALIGNMENT_WORKFLOW {
     dict             = ch_dict                        // channel: [ val(meta), path(dict) ], value channel
     flagstat         = SAMTOOLS_FLAGSTAT.out.flagstat // channel: [ val(meta), path(flagstat) ] for MultiQC
     stats            = SAMTOOLS_STATS.out.stats       // channel: [ val(meta), path(stats) ] for MultiQC
-    mosdepth_global  = MOSDEPTH.out.global_txt        // channel: [ val(meta), path(txt) ] for MultiQC
-    mosdepth_summary = MOSDEPTH.out.summary_txt       // channel: [ val(meta), path(txt) ] for MultiQC
-    mosdepth_region  = MOSDEPTH.out.regions_txt       // channel: [ val(meta), path(txt) ] for MultiQC
     hsmetrics        = PICARD_COLLECTHSMETRICS.out.metrics // channel: [ val(meta), path(metrics) ] for MultiQC
     versions         = ch_versions
 }

@@ -70,7 +70,7 @@
                     "format": "file-path",
                     "exists": true,
                     "pattern": "^\\S+\\.bed$",
-                    "description": "BED file of exome capture target regions, for mosdepth coverage and Picard CollectHsMetrics.",
+                    "description": "BED file of exome capture target regions, for capture QC (Picard CollectHsMetrics), variant calling and CNV calling.",
                     "help_text": "Contig names must match those in `--fasta`.",
                     "fa_icon": "far fa-file-alt"
                 },
@@ -169,6 +169,55 @@
                     "description": "Labelled BED of difficult regions; calls overlapping them get INFO/DIFFICULT in the clean VCF.",
                     "help_text": "bgzipped and tabix-indexed (`.tbi` alongside), four columns: chrom, start, end, label (e.g. `SEGDUP,LOWMAP`). The label is copied to `INFO/DIFFICULT` of every clean-VCF call overlapping the region; calls are flagged, not removed. `download_resources.sh` builds one from the GIAB v3.6 stratifications (segmental duplications, low mappability, MHC, tandem repeats/homopolymers). Skipped if not given.",
                     "fa_icon": "far fa-file-alt"
+                }
+            }
+        },
+        "coverage_report_options": {
+            "title": "Coverage report options",
+            "type": "object",
+            "fa_icon": "fas fa-chart-bar",
+            "description": "Gene and exon coverage for each sample's panels. Skipped unless --exon_bed is given.",
+            "properties": {
+                "exon_bed": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.bed(\\.gz)?$",
+                    "description": "BED of the coding exons to report coverage for (one transcript per gene, e.g. MANE).",
+                    "help_text": "Build it from a MANE release with `bin/prepare_mane_exons.py` (MANE Select and Plus Clinical, coding bases including the stop codon, contigs of the reference only). The 4th column must be `SYMBOL|HGNC_ID|REFSEQ|ENSEMBL|EXON_NUMBER|MANE_STATUS`. Panels in the samplesheet (`panels` column) select which genes are reported; without panels, every gene in this BED is. The coverage report is skipped if not given.",
+                    "fa_icon": "far fa-file-alt"
+                },
+                "coverage_thresholds": {
+                    "type": "string",
+                    "default": "10,20,30",
+                    "pattern": "^\\d+(,\\d+)*$",
+                    "description": "Depths at which the % of each exon and gene covered is reported.",
+                    "help_text": "Comma-separated, increasing. Must include `--coverage_report_threshold`.",
+                    "fa_icon": "fas fa-layer-group"
+                },
+                "coverage_report_threshold": {
+                    "type": "integer",
+                    "default": 20,
+                    "minimum": 1,
+                    "description": "Depth below which bases are listed as gaps in the coverage report.",
+                    "help_text": "Gaps are stretches of exon below this depth, listed per panel. Must be one of `--coverage_thresholds`.",
+                    "fa_icon": "fas fa-exclamation-triangle"
+                },
+                "coverage_min_mapq": {
+                    "type": "integer",
+                    "default": 20,
+                    "minimum": 0,
+                    "description": "Minimum mapping quality of reads counted in the coverage report.",
+                    "help_text": "Reads below it aren't counted, so genes with close copies elsewhere in the genome (e.g. PMS2, SMN1), where variants can't be called reliably, show as poorly covered. 0 counts every read. The capture-QC coverage (Picard HsMetrics) is not affected.",
+                    "fa_icon": "fas fa-filter"
+                },
+                "coverage_exon_padding": {
+                    "type": "integer",
+                    "default": 0,
+                    "minimum": 0,
+                    "description": "Bases added to each side of every exon before measuring coverage.",
+                    "help_text": "0 reports coding bases only. E.g. 5 or 20 to include splice sites; reported coordinates are then the padded ones.",
+                    "fa_icon": "fas fa-arrows-alt-h"
                 }
             }
         },
@@ -418,6 +467,9 @@
         },
         {
             "$ref": "#/$defs/variant_calling_options"
+        },
+        {
+            "$ref": "#/$defs/coverage_report_options"
         },
         {
             "$ref": "#/$defs/cnv_calling_options"

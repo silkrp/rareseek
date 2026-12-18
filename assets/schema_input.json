@@ -33,6 +33,12 @@
                 "default": "unknown",
                 "errorMessage": "Sex must be 'male', 'female' or 'unknown' (or left empty, meaning unknown)",
                 "meta": ["sex"]
+            },
+            "panels": {
+                "type": "string",
+                "pattern": "^[^\\s;]+(;[^\\s;]+)*$",
+                "errorMessage": "Panels must be one or more gene-list file paths without spaces, separated by ';' (first = main panel, then sub-panels), or left empty",
+                "meta": ["panels"]
             }
         },
         "required": ["sample", "fastq_1"]
