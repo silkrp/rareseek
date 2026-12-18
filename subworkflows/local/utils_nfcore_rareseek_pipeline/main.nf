@@ -91,14 +91,24 @@ workflow PIPELINE_INITIALISATION {
     // Create channel from input file provided through params.input
     //
 
-    channel
+    // Each sample starts from FASTQs (fastq_1, plus fastq_2 if paired-end) or from an
+    // already-aligned BAM (bam); meta.input_type records which
+    def ch_input = channel
         .fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json"))
         .map {
-            meta, fastq_1, fastq_2 ->
-                if (!fastq_2) {
-                    return [ meta.id, meta + [ single_end:true ], [ fastq_1 ] ]
+            meta, fastq_1, fastq_2, bam ->
+                if (bam && (fastq_1 || fastq_2)) {
+                    error("Please check input samplesheet -> sample ${meta.id} has both FASTQs and a BAM: give one or the other.")
+                }
+                if (fastq_2 && !fastq_1) {
+                    error("Please check input samplesheet -> sample ${meta.id} has fastq_2 but no fastq_1.")
+                }
+                if (bam) {
+                    return [ meta.id, meta + [ input_type:'bam' ], [ bam ] ]
+                } else if (!fastq_2) {
+                    return [ meta.id, meta + [ input_type:'fastq', single_end:true ], [ fastq_1 ] ]
                 } else {
-                    return [ meta.id, meta + [ single_end:false ], [ fastq_1, fastq_2 ] ]
+                    return [ meta.id, meta + [ input_type:'fastq', single_end:false ], [ fastq_1, fastq_2 ] ]
                 }
         }
         .groupTuple()
@@ -106,13 +116,20 @@ workflow PIPELINE_INITIALISATION {
             validateInputSamplesheet(samplesheet)
         }
         .map {
-            meta, fastqs ->
-                return [ meta, fastqs.flatten() ]
+            meta, files ->
+                return [ meta, files.flatten() ]
         }
-        .set { ch_samplesheet }
+        .branch { meta, _files ->
+            bam:   meta.input_type == 'bam'
+            fastq: true
+        }
+
+    ch_samplesheet = ch_input.fastq
+    ch_bams        = ch_input.bam.map { meta, files -> [ meta, files[0] ] }
 
     emit:
-    samplesheet = ch_samplesheet
+    samplesheet = ch_samplesheet // channel: [ val(meta), [ fastq_1, fastq_2 ] ] samples starting from FASTQs
+    bams        = ch_bams        // channel: [ val(meta), path(bam) ] samples starting from aligned BAMs
     versions    = ch_versions
 }
 
@@ -178,6 +195,11 @@ def validateInputParameters() {
 //
 def validateInputSamplesheet(input) {
     def (metas, fastqs) = input[1..2]
+
+    // A sample starting from a BAM must have exactly one row
+    if (metas.any { meta -> meta.input_type == 'bam' } && metas.size() > 1) {
+        error("Please check input samplesheet -> sample ${metas[0].id} has more than one row; a sample starting from a BAM must have exactly one.")
+    }
 
     // Check that multiple runs of the same sample are of the same datatype i.e. single-end / paired-end
     def endedness_ok = metas.collect{ meta -> meta.single_end }.unique().size == 1

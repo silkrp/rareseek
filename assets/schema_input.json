@@ -1,6 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/silkrp/rareseek/master/assets/schema_input.json",
+    "$id": "https://raw.githubusercontent.com/silkrp/rareseek/main/assets/schema_input.json",
     "title": "silkrp/rareseek pipeline - params.input schema",
     "description": "Schema for the file provided with params.input",
     "type": "array",
@@ -8,17 +8,22 @@
         "type": "object",
         "properties": {
             "sample": {
-                "type": ["string", "integer"],
+                "type": [
+                    "string",
+                    "integer"
+                ],
                 "pattern": "^\\S+$",
                 "errorMessage": "Sample name must be provided and cannot contain spaces",
-                "meta": ["id"]
+                "meta": [
+                    "id"
+                ]
             },
             "fastq_1": {
                 "type": "string",
                 "format": "file-path",
                 "exists": true,
                 "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
-                "errorMessage": "FastQ file for reads 1 must be provided, cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
+                "errorMessage": "FastQ file for reads 1 cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
             },
             "fastq_2": {
                 "type": "string",
@@ -27,20 +32,49 @@
                 "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
                 "errorMessage": "FastQ file for reads 2 cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
             },
+            "bam": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.bam$",
+                "errorMessage": "BAM file cannot contain spaces and must have extension '.bam'"
+            },
             "sex": {
                 "type": "string",
-                "enum": ["male", "female", "unknown"],
+                "enum": [
+                    "male",
+                    "female",
+                    "unknown"
+                ],
                 "default": "unknown",
                 "errorMessage": "Sex must be 'male', 'female' or 'unknown' (or left empty, meaning unknown)",
-                "meta": ["sex"]
+                "meta": [
+                    "sex"
+                ]
             },
             "panels": {
                 "type": "string",
                 "pattern": "^[^\\s;]+(;[^\\s;]+)*$",
                 "errorMessage": "Panels must be one or more gene-list file paths without spaces, separated by ';' (first = main panel, then sub-panels), or left empty",
-                "meta": ["panels"]
+                "meta": [
+                    "panels"
+                ]
             }
         },
-        "required": ["sample", "fastq_1"]
+        "required": [
+            "sample"
+        ],
+        "anyOf": [
+            {
+                "required": [
+                    "fastq_1"
+                ]
+            },
+            {
+                "required": [
+                    "bam"
+                ]
+            }
+        ]
     }
 }

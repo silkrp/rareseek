@@ -25,7 +25,8 @@ include { methodsDescriptionText   } from '../subworkflows/local/utils_nfcore_ra
 workflow RARESEEK {
 
     take:
-    ch_samplesheet // channel: samplesheet read in from --input
+    ch_samplesheet // channel: [ val(meta), [ fastq_1, fastq_2 ] ] samples starting from FASTQs
+    ch_bams        // channel: [ val(meta), path(bam) ] samples starting from aligned BAMs
     multiqc_config
     multiqc_logo
     multiqc_methods_description
@@ -37,7 +38,7 @@ workflow RARESEEK {
     def ch_multiqc_files = channel.empty()
     
     //
-    // MODULE: Run FastQC
+    // MODULE: Run FastQC (samples starting from FASTQs)
     //
     FASTQC(ch_samplesheet)
     ch_multiqc_files = ch_multiqc_files.mix(FASTQC.out.zip.map{ _meta, file -> file })
@@ -83,16 +84,19 @@ workflow RARESEEK {
 
     //
     // SUBWORKFLOW: Trim, align, mark duplicates and QC reads
-    // (fastp, BWA-MEM3, sambamba, samtools, Picard CollectHsMetrics)
+    // (fastp, BWA-MEM3, sambamba, samtools, Picard CollectHsMetrics);
+    // samples starting from aligned BAMs skip trimming and alignment
     //
     ALIGNMENT_WORKFLOW(
         ch_samplesheet,
+        ch_bams,
         fasta,
         bwa_index,
         fai,
         dict,
         target_bed,
-        bait_bed
+        bait_bed,
+        params.bam_markdup.toString().toBoolean() // from the command line it's a string ('false')
     )
 
     ch_multiqc_files = ch_multiqc_files.mix(

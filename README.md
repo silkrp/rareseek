@@ -14,7 +14,7 @@
 
 ## Introduction
 
-**silkrp/rareseek** is a bioinformatics pipeline for rare disease exome sequencing. It takes Illumina exome reads (FASTQ) and produces duplicate-marked BAMs, sample QC, small variant calls (SNVs and indels), copy number variant calls, variant annotation and gene panel coverage reports, all summarised in a single MultiQC report.
+**silkrp/rareseek** is a bioinformatics pipeline for rare disease exome sequencing. It takes Illumina exome reads (FASTQ), or BAMs already aligned to the reference, and produces duplicate-marked BAMs, sample QC, small variant calls (SNVs and indels), copy number variant calls, variant annotation and gene panel coverage reports, all summarised in a single MultiQC report.
 
 > [!WARNING]
 > rareseek is under active development and has not had a release yet. It currently assumes the GRCh38 reference with `chr`-prefixed contig names.
@@ -25,6 +25,8 @@ flowchart TD
     A --> C[fastp<br/>trim adapters]
     C --> D[BWA-MEM3<br/>align]
     D --> E[sambamba<br/>mark duplicates]
+    N[aligned BAM + samplesheet] --> N2[samtools<br/>check BAM, set sample name]
+    N2 --> E
     E --> F[Alignment QC<br/>samtools, Picard HsMetrics]
     E --> G[Sample QC<br/>sex check, somalier, VerifyBamID2]
     E --> H[DeepVariant<br/>SNVs + indels]
@@ -53,6 +55,8 @@ flowchart TD
 11. Copy number variant calling against a panel of normals ([`GATK gCNV`](https://gatk.broadinstitute.org/))
 12. QC report ([`MultiQC`](http://multiqc.info/))
 
+Samples starting from aligned BAMs skip steps 1 to 3 (and step 4 with `--bam_markdup false`).
+
 Steps 6 (somalier and VerifyBamID2), 8 (difficult-region flags), 9, 10 and 11 run only when their reference files are given; see [Optional steps](#optional-steps).
 
 ### How rareseek compares with nf-core/raredisease
@@ -80,8 +84,11 @@ PATIENT_3,PATIENT_3_S3_L001_R1_001.fastq.gz,PATIENT_3_S3_L001_R2_001.fastq.gz,un
 | `sample`  | Sample name, unique within the samplesheet (one row per sample).                                                                                                                                                             |
 | `fastq_1` | Read 1 FASTQ (gzipped).                                                                                                                                                                                                      |
 | `fastq_2` | Read 2 FASTQ (gzipped).                                                                                                                                                                                                      |
+| `bam`     | Instead of FASTQs: a BAM already aligned to `--fasta`. See [Starting from BAMs](#starting-from-bams).                                                                                                                       |
 | `sex`     | Optional: `male`, `female` or `unknown` (empty means unknown). Used for haploid chrX/chrY calling in males, and checked against the sex inferred from the data.                                                              |
 | `panels`  | Optional: one or more gene-list files for the coverage report, separated by `;`. The first is the main panel; any others are sub-panels. Left empty, every gene is reported. See [Gene panel coverage](#gene-panel-coverage). |
+
+Each row gives either FASTQs or a BAM, never both. A run can mix the two, in which case the samplesheet has all of the columns and each row leaves the ones it doesn't use empty.
 
 Now, you can run the pipeline using:
 
@@ -98,6 +105,17 @@ The BWA-MEM3 index, `.fai` and `.dict` are used if they are found next to the FA
 
 > [!WARNING]
 > Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/running/run-pipelines#using-parameter-files).
+
+### Starting from BAMs
+
+Samples can start from BAMs that are already aligned to the reference given with `--fasta`, e.g. from an earlier run or another pipeline:
+
+```csv
+sample,bam,sex,panels
+PATIENT_4,PATIENT_4.bam,female,epilepsy.txt
+```
+
+These samples skip FastQC, fastp and alignment. Each BAM is checked first: it must be coordinate-sorted, have read groups, and have the same contigs (names, lengths and order) as the reference; if not, the run stops with an error saying what's wrong. The read groups' sample name (`SM`) is set to the samplesheet's `sample`, so results are named consistently. Duplicates are then re-marked with sambamba, as for FASTQ input, so every sample is marked the same way. If your BAMs already have duplicates marked, `--bam_markdup false` skips this and keeps their existing flags; don't use it for BAMs that haven't been marked.
 
 ### Optional steps
 
@@ -149,7 +167,7 @@ CNV calls are not yet filtered or annotated.
 
 ## Pipeline output
 
-Results are written to `--outdir`, one folder per tool: duplicate-marked BAMs in `alignment/`, the raw and clean VCFs in `deepvariant/`, annotated VCFs in `vep/`, coverage reports in `coverage/`, CNV calls in `cnv/` and the QC report in `multiqc/`.
+Results are written to `--outdir`, one folder per tool: duplicate-marked BAMs in `alignment/` (`<sample>.markdup.bam`, or `<sample>.input.bam` for input BAMs used with `--bam_markdup false`), the raw and clean VCFs in `deepvariant/`, annotated VCFs in `vep/`, coverage reports in `coverage/`, CNV calls in `cnv/` and the QC report in `multiqc/`.
 
 ## Credits
 

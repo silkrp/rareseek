@@ -41,7 +41,8 @@ params.fasta = getGenomeAttribute('fasta')
 workflow SILKRP_RARESEEK {
 
     take:
-    samplesheet // channel: samplesheet read in from --input
+    samplesheet // channel: samples starting from FASTQs, read in from --input
+    bams        // channel: samples starting from aligned BAMs, read in from --input
 
     main:
 
@@ -50,6 +51,7 @@ workflow SILKRP_RARESEEK {
     //
     RARESEEK (
         samplesheet,
+        bams,
         params.multiqc_config,
         params.multiqc_logo,
         params.multiqc_methods_description,
@@ -86,7 +88,8 @@ workflow {
     // WORKFLOW: Run main workflow
     //
     SILKRP_RARESEEK (
-        PIPELINE_INITIALISATION.out.samplesheet
+        PIPELINE_INITIALISATION.out.samplesheet,
+        PIPELINE_INITIALISATION.out.bams
     )
     //
     // SUBWORKFLOW: Run completion tasks
